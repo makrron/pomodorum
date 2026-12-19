@@ -15,7 +15,7 @@ members = [
 exclude = ["apps/pomodorum-client/src-tauri"]
 
 [workspace.package]
-version = "0.4.2"
+version = "0.4.3"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 authors = ["makrron <62069234+makrron@users.noreply.github.com>"]

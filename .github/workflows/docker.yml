@@ -24,6 +24,7 @@ jobs:
       fail-fast: false
       matrix:
         service: [sync-server, web, mcp]
+        arch: [amd64, arm64]
         include:
           - arch: amd64
             platform: linux/amd64
@@ -115,6 +116,9 @@ jobs:
             $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
             $(printf 'ghcr.io/${{ github.repository_owner }}/pomodorum-${{ matrix.service }}@sha256:%s ' *)
 
-      - name: Inspect manifest
+      - name: Inspect and verify multi-arch manifest
         run: |
-          docker buildx imagetools inspect "ghcr.io/${{ github.repository_owner }}/pomodorum-${{ matrix.service }}:${{ steps.meta.outputs.version }}"
+          manifest="$(docker buildx imagetools inspect "ghcr.io/${{ github.repository_owner }}/pomodorum-${{ matrix.service }}:${{ steps.meta.outputs.version }}")"
+          echo "$manifest"
+          echo "$manifest" | grep -q "linux/amd64" || { echo "::error::Missing linux/amd64 in manifest"; exit 1; }
+          echo "$manifest" | grep -q "linux/arm64" || { echo "::error::Missing linux/arm64 in manifest"; exit 1; }

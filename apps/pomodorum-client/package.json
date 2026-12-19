@@ -2,7 +2,7 @@
   "name": "pomodorum-client",
   "license": "AGPL-3.0-or-later",
   "private": true,
-  "version": "0.4.2",
+  "version": "0.4.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
