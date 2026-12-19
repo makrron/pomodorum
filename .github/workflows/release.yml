@@ -235,6 +235,24 @@ jobs:
             --tag "$RELEASE_TAG" \
             --assets-dir release-assets \
             --base-url "https://github.com/${GH_REPO}/releases/download"
+          if compgen -G "release-assets/*.sig" >/dev/null; then
+            if [ ! -f release-assets/latest.json ]; then
+              echo "::error::Updater signatures (.sig) were found, but release-assets/latest.json was not generated."
+              exit 1
+            fi
+            python3 - <<'PY'
+          import json, sys
+          with open("release-assets/latest.json", "r", encoding="utf-8") as fh:
+              manifest = json.load(fh)
+          platforms = manifest.get("platforms") or {}
+          if not platforms:
+              print("::error::release-assets/latest.json has no platforms entries.")
+              sys.exit(1)
+          print(f"Verified latest.json with platforms: {', '.join(sorted(platforms))}")
+          PY
+          else
+            echo "::warning::No .sig files found — TAURI_SIGNING_PRIVATE_KEY was likely missing; latest.json was skipped and in-app auto-updates will not work for ${RELEASE_TAG}."
+          fi
           (cd release-assets && sha256sum * > SHA256SUMS.txt)
           ls -lh release-assets
 

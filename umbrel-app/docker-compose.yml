@@ -1,6 +1,6 @@
 services:
   pomodorum-sync-server:
-    image: ghcr.io/makrron/pomodorum-sync-server:0.4.1
+    image: ghcr.io/makrron/pomodorum-sync-server:0.4.2
     restart: on-failure
     ports:
       - "8787:8787"
@@ -14,7 +14,7 @@ services:
       - pomodorum_net
 
   pomodorum-web:
-    image: ghcr.io/makrron/pomodorum-web:0.4.1
+    image: ghcr.io/makrron/pomodorum-web:0.4.2
     restart: on-failure
     depends_on:
       - pomodorum-sync-server
@@ -36,7 +36,7 @@ services:
       - pomodorum_net
 
   pomodorum-mcp:
-    image: ghcr.io/makrron/pomodorum-mcp:0.4.1
+    image: ghcr.io/makrron/pomodorum-mcp:0.4.2
     profiles: ["mcp"]
     restart: on-failure
     depends_on:

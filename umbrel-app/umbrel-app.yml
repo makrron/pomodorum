@@ -2,7 +2,7 @@ manifestVersion: 1
 id: pomodorum
 category: productivity
 name: Pomodorum
-version: "0.4.1"
+version: "0.4.2"
 tagline: Mindful deep work timer, daily agenda and E2EE local-first sync
 description: >-
   Pomodorum is a calm, local-first deep work and Pomodoro suite inspired by Session.

@@ -2975,7 +2975,7 @@ dependencies = [
 
 [[package]]
 name = "pomodorum-app"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -2990,7 +2990,7 @@ dependencies = [
 
 [[package]]
 name = "pomodorum-calendar"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -3003,7 +3003,7 @@ dependencies = [
 
 [[package]]
 name = "pomodorum-client-tauri"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "axum",
  "pomodorum-app",
@@ -3026,7 +3026,7 @@ dependencies = [
 
 [[package]]
 name = "pomodorum-domain"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -3036,7 +3036,7 @@ dependencies = [
 
 [[package]]
 name = "pomodorum-mcp"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "axum",
  "chrono",
@@ -3059,7 +3059,7 @@ dependencies = [
 
 [[package]]
 name = "pomodorum-platform"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "pomodorum-domain",
  "reqwest 0.12.28",
@@ -3071,7 +3071,7 @@ dependencies = [
 
 [[package]]
 name = "pomodorum-storage"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "pomodorum-domain",
  "pomodorum-sync-protocol",
@@ -3083,7 +3083,7 @@ dependencies = [
 
 [[package]]
 name = "pomodorum-sync-client"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -3102,7 +3102,7 @@ dependencies = [
 
 [[package]]
 name = "pomodorum-sync-protocol"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "argon2",
  "base64 0.22.1",

@@ -76,7 +76,7 @@ describe("UpdaterCard", () => {
     });
   });
 
-  it("muestra enlace a Gitea cuando el paquete Linux (.deb/.rpm) no soporta 1-click", async () => {
+  it("muestra enlace a releases cuando el paquete Linux (.deb/.rpm) no soporta 1-click", async () => {
     vi.spyOn(
       pomodorumApi as Required<Pick<PomodorumApi, "checkForUpdates">>,
       "checkForUpdates",
