@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pomodorum Sync Server — Dashboard</title>
+    <style>
+      :root {
+        --bg-rail: #232121;
+        --bg-canvas: #332f2f;
+        --bg-surface: #282727;
+        --bg-elevated: #3c3737;
+        --border-subtle: rgba(255, 255, 255, 0.08);
+        --text-primary: #f5f2f0;
+        --text-secondary: #b4adad;
+        --accent-focus: #df4848;
+        --accent-ok: #3da68a;
+        --accent-warn: #e09f3e;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+        background: radial-gradient(circle at top right, rgba(223, 72, 72, 0.09), transparent 45%),
+          var(--bg-canvas);
+        color: var(--text-primary);
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .tabular {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .container {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 24px 18px 42px;
+      }
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: var(--accent-focus);
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: 16px;
+        color: #fff;
+        box-shadow: 0 6px 18px rgba(223, 72, 72, 0.3);
+      }
+
+      .brand-title {
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+
+      .brand-sub {
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .btn {
+        appearance: none;
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        background: var(--bg-elevated);
+        color: var(--text-primary);
+        padding: 8px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: filter 120ms ease, opacity 120ms ease;
+      }
+
+      .btn:hover:not(:disabled) {
+        filter: brightness(1.12);
+      }
+
+      .btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background: var(--accent-focus);
+        border-color: transparent;
+        color: #fff;
+      }
+
+      .btn-danger {
+        background: rgba(223, 72, 72, 0.14);
+        border-color: rgba(223, 72, 72, 0.35);
+        color: #ff9c9c;
+        padding: 5px 10px;
+        font-size: 11px;
+      }
+
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+
+      .card {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 16px;
+        padding: 16px 18px;
+      }
+
+      .kpi-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-secondary);
+        margin-bottom: 6px;
+      }
+
+      .kpi-value {
+        font-size: 22px;
+        font-weight: 700;
+        line-height: 1.2;
+      }
+
+      .kpi-sub {
+        margin-top: 4px;
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      .section-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+
+      .section-title {
+        font-size: 14px;
+        font-weight: 700;
+        margin: 0;
+      }
+
+      .section-meta {
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12.5px;
+      }
+
+      th {
+        text-align: left;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-secondary);
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+
+      td {
+        padding: 10px;
+        border-bottom: 1px solid var(--border-subtle);
+        vertical-align: middle;
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: 11px;
+        font-weight: 600;
+        background: var(--bg-elevated);
+        color: var(--text-secondary);
+      }
+
+      .pill-ok {
+        background: rgba(61, 166, 138, 0.16);
+        color: #7ee0c6;
+      }
+
+      .pill-warn {
+        background: rgba(224, 159, 62, 0.18);
+        color: #f4c373;
+      }
+
+      .pill-e2ee {
+        background: rgba(61, 166, 138, 0.15);
+        color: #7ee0c6;
+      }
+
+      .pill-plain {
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text-secondary);
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        display: inline-block;
+      }
+
+      .dot-online {
+        background: var(--accent-ok);
+      }
+
+      .dot-recent {
+        background: var(--accent-warn);
+      }
+
+      .dot-idle {
+        background: #7c7474;
+      }
+
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 11px;
+        color: var(--text-secondary);
+      }
+
+      .empty-state {
+        text-align: center;
+        padding: 24px 12px;
+        font-size: 13px;
+        color: var(--text-secondary);
+      }
+
+      .auth-card {
+        max-width: 420px;
+        margin: 64px auto 0;
+      }
+
+      .input {
+        width: 100%;
+        border-radius: 10px;
+        border: 1px solid var(--border-subtle);
+        background: var(--bg-rail);
+        color: var(--text-primary);
+        padding: 10px 12px;
+        font-size: 13px;
+        outline: none;
+      }
+
+      .input:focus {
+        border-color: var(--accent-focus);
+      }
+
+      .error-banner {
+        margin-bottom: 14px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: rgba(223, 72, 72, 0.15);
+        border: 1px solid rgba(223, 72, 72, 0.35);
+        color: #ffb3b3;
+        font-size: 12.5px;
+      }
+
+      .stack-gap {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark">P</div>
+          <div>
+            <div class="brand-title">Pomodorum Sync Server</div>
+            <div id="server-meta" class="brand-sub">Conectando...</div>
+          </div>
+        </div>
+        <div class="controls">
+          <button id="btn-auto" class="btn" type="button">Auto 5s: ON</button>
+          <button id="btn-compact" class="btn" type="button" hidden>Compactar</button>
+          <button id="btn-refresh" class="btn btn-primary" type="button">Actualizar</button>
+          <button id="btn-logout" class="btn" type="button" hidden>Cerrar sesión</button>
+        </div>
+      </header>
+
+      <div id="error-banner" class="error-banner" hidden></div>
+
+      <section id="auth-view" class="card auth-card" hidden>
+        <h2 class="section-title" style="margin-bottom: 6px">Acceso protegido</h2>
+        <p class="brand-sub" style="margin: 0 0 14px">
+          Este servidor tiene <code>SYNC_PAIRING_SECRET</code> activo. Introduce el secreto de emparejamiento para consultar el estado.
+        </p>
+        <form id="auth-form" class="stack-gap">
+          <input
+            id="secret-input"
+            class="input"
+            type="password"
+            placeholder="SYNC_PAIRING_SECRET"
+            autocomplete="current-password"
+          />
+          <button class="btn btn-primary" type="submit">Entrar al dashboard</button>
+        </form>
+      </section>
+
+      <div id="dashboard-view" class="stack-gap" hidden>
+        <section class="kpi-grid">
+          <article class="card">
+            <div class="kpi-label">Clientes emparejados</div>
+            <div id="kpi-clients" class="kpi-value tabular">0</div>
+            <div id="kpi-clients-sub" class="kpi-sub">—</div>
+          </article>
+          <article class="card">
+            <div class="kpi-label">Última información recibida</div>
+            <div id="kpi-last-push" class="kpi-value">Sin envíos</div>
+            <div id="kpi-last-push-sub" class="kpi-sub">—</div>
+          </article>
+          <article class="card">
+            <div class="kpi-label">Lotes sincronizados</div>
+            <div id="kpi-envelopes" class="kpi-value tabular">0</div>
+            <div id="kpi-envelopes-sub" class="kpi-sub">—</div>
+          </article>
+          <article class="card">
+            <div class="kpi-label">Servidor y SQLite</div>
+            <div id="kpi-server" class="kpi-value tabular">—</div>
+            <div id="kpi-server-sub" class="kpi-sub">—</div>
+          </article>
+          <article class="card">
+            <div class="kpi-label">Sesión en vivo</div>
+            <div id="kpi-live" class="kpi-value">Inactiva</div>
+            <div id="kpi-live-sub" class="kpi-sub">Sin sesión activa</div>
+          </article>
+        </section>
+
+        <section class="card">
+          <div class="section-header">
+            <h2 class="section-title">Clientes conectados y emparejados</h2>
+            <span id="devices-count" class="section-meta tabular">0 dispositivos</span>
+          </div>
+          <div id="devices-container" class="table-wrap"></div>
+        </section>
+
+        <section class="card">
+          <div class="section-header">
+            <h2 class="section-title">Actividad reciente (últimos 25 envíos)</h2>
+            <span id="activity-meta" class="section-meta">Metadatos operativos</span>
+          </div>
+          <div id="activity-container" class="table-wrap"></div>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      const SECRET_STORAGE_KEY = "pomodorum_sync_dashboard_secret";
+      let autoRefresh = true;
+      let pollHandle = null;
+
+      const serverMetaEl = document.getElementById("server-meta");
+      const errorBannerEl = document.getElementById("error-banner");
+      const authViewEl = document.getElementById("auth-view");
+      const dashboardViewEl = document.getElementById("dashboard-view");
+      const authFormEl = document.getElementById("auth-form");
+      const secretInputEl = document.getElementById("secret-input");
+      const btnAutoEl = document.getElementById("btn-auto");
+      const btnCompactEl = document.getElementById("btn-compact");
+      const btnRefreshEl = document.getElementById("btn-refresh");
+      const btnLogoutEl = document.getElementById("btn-logout");
+
+      const kpiClientsEl = document.getElementById("kpi-clients");
+      const kpiClientsSubEl = document.getElementById("kpi-clients-sub");
+      const kpiLastPushEl = document.getElementById("kpi-last-push");
+      const kpiLastPushSubEl = document.getElementById("kpi-last-push-sub");
+      const kpiEnvelopesEl = document.getElementById("kpi-envelopes");
+      const kpiEnvelopesSubEl = document.getElementById("kpi-envelopes-sub");
+      const kpiServerEl = document.getElementById("kpi-server");
+      const kpiServerSubEl = document.getElementById("kpi-server-sub");
+      const kpiLiveEl = document.getElementById("kpi-live");
+      const kpiLiveSubEl = document.getElementById("kpi-live-sub");
+      const devicesCountEl = document.getElementById("devices-count");
+      const devicesContainerEl = document.getElementById("devices-container");
+      const activityContainerEl = document.getElementById("activity-container");
+
+      function getSavedSecret() {
+        try {
+          return sessionStorage.getItem(SECRET_STORAGE_KEY) || "";
+        } catch {
+          return "";
+        }
+      }
+
+      function saveSecret(val) {
+        try {
+          if (val) sessionStorage.setItem(SECRET_STORAGE_KEY, val);
+          else sessionStorage.removeItem(SECRET_STORAGE_KEY);
+        } catch {
+          // Ignore storage restrictions
+        }
+      }
+
+      function showError(msg) {
+        if (!msg) {
+          errorBannerEl.hidden = true;
+          errorBannerEl.textContent = "";
+        } else {
+          errorBannerEl.textContent = msg;
+          errorBannerEl.hidden = false;
+        }
+      }
+
+      function formatRelative(tsMs, nowMs) {
+        if (!tsMs) return "Nunca";
+        const diffSec = Math.max(0, Math.floor((nowMs - tsMs) / 1000));
+        if (diffSec < 10) return "Hace unos segundos";
+        if (diffSec < 60) return `Hace ${diffSec} s`;
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `Hace ${diffMin} min`;
+        const diffHours = Math.floor(diffMin / 60);
+        if (diffHours < 24) return `Hace ${diffHours} h`;
+        const diffDays = Math.floor(diffHours / 24);
+        return `Hace ${diffDays} d`;
+      }
+
+      function formatExact(tsMs) {
+        if (!tsMs) return "—";
+        try {
+          return new Date(tsMs).toLocaleString();
+        } catch {
+          return "—";
+        }
+      }
+
+      function formatBytes(bytes) {
+        if (bytes == null) return "—";
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function formatUptime(secs) {
+        const h = Math.floor(secs / 3600);
+        const m = Math.floor((secs % 3600) / 60);
+        const s = secs % 60;
+        if (h > 0) return `${h}h ${m}m`;
+        if (m > 0) return `${m}m ${s}s`;
+        return `${s}s`;
+      }
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function renderStatusPill(status) {
+        const pill = el("span", "pill");
+        const dot = el("span", "dot");
+        if (status === "online") {
+          dot.classList.add("dot-online");
+          pill.classList.add("pill-ok");
+          pill.append(dot, document.createTextNode("En línea"));
+        } else if (status === "recent") {
+          dot.classList.add("dot-recent");
+          pill.classList.add("pill-warn");
+          pill.append(dot, document.createTextNode("Reciente"));
+        } else {
+          dot.classList.add("dot-idle");
+          pill.append(dot, document.createTextNode("Inactivo"));
+        }
+        return pill;
+      }
+
+      function renderDevices(devices, nowMs) {
+        devicesContainerEl.textContent = "";
+        devicesCountEl.textContent = `${devices.length} ${devices.length === 1 ? "dispositivo" : "dispositivos"}`;
+
+        if (!devices.length) {
+          devicesContainerEl.append(
+            el("div", "empty-state", "Aún no hay clientes emparejados con este servidor."),
+          );
+          return;
+        }
+
+        const table = el("table");
+        const thead = el("thead");
+        const headRow = el("tr");
+        for (const h of [
+          "Estado",
+          "Dispositivo",
+          "Último push",
+          "Último pull",
+          "Lotes enviados",
+          "Sincronía",
+          "Acción",
+        ]) {
+          headRow.append(el("th", null, h));
+        }
+        thead.append(headRow);
+        table.append(thead);
+
+        const tbody = el("tbody");
+        for (const dev of devices) {
+          const tr = el("tr");
+
+          const tdStatus = el("td");
+          tdStatus.append(renderStatusPill(dev.status));
+          tr.append(tdStatus);
+
+          const tdName = el("td");
+          tdName.append(el("div", null, dev.device_name));
+          tdName.append(el("div", "mono", dev.device_id));
+          tr.append(tdName);
+
+          const tdPush = el("td", "tabular");
+          tdPush.textContent = formatRelative(dev.last_push_ms, nowMs);
+          tdPush.title = formatExact(dev.last_push_ms);
+          tr.append(tdPush);
+
+          const tdPull = el("td", "tabular");
+          const pullRel = formatRelative(dev.last_pull_ms, nowMs);
+          tdPull.textContent =
+            dev.last_pull_seq > 0 ? `${pullRel} (#${dev.last_pull_seq})` : pullRel;
+          tdPull.title = formatExact(dev.last_pull_ms);
+          tr.append(tdPull);
+
+          const tdCount = el("td", "tabular", dev.envelopes_pushed);
+          tr.append(tdCount);
+
+          const tdLag = el("td");
+          if (dev.behind_by_seq === 0) {
+            tdLag.append(el("span", "pill pill-ok", "Al día"));
+          } else {
+            tdLag.append(
+              el("span", "pill pill-warn tabular", `${dev.behind_by_seq} pendientes`),
+            );
+          }
+          tr.append(tdLag);
+
+          const tdAction = el("td");
+          const btnRevoke = el("button", "btn btn-danger", "Revocar");
+          btnRevoke.type = "button";
+          btnRevoke.addEventListener("click", () => void revokeDevice(dev));
+          tdAction.append(btnRevoke);
+          tr.append(tdAction);
+
+          tbody.append(tr);
+        }
+        table.append(tbody);
+        devicesContainerEl.append(table);
+      }
+
+      function renderActivity(activity, nowMs) {
+        activityContainerEl.textContent = "";
+        if (!activity.length) {
+          activityContainerEl.append(
+            el("div", "empty-state", "Aún no se han recibido lotes de sincronización."),
+          );
+          return;
+        }
+
+        const table = el("table");
+        const thead = el("thead");
+        const headRow = el("tr");
+        for (const h of [
+          "Seq",
+          "Dispositivo",
+          "Recibido",
+          "Cifrado",
+          "Detalle",
+          "Tamaño",
+        ]) {
+          headRow.append(el("th", null, h));
+        }
+        thead.append(headRow);
+        table.append(thead);
+
+        const tbody = el("tbody");
+        for (const item of activity) {
+          const tr = el("tr");
+          tr.append(el("td", "tabular mono", `#${item.server_seq}`));
+
+          const tdDev = el("td");
+          tdDev.append(el("div", null, item.device_name));
+          tdDev.append(el("div", "mono", item.batch_id));
+          tr.append(tdDev);
+
+          const tdTime = el("td", "tabular");
+          tdTime.textContent = formatRelative(item.created_at_ms, nowMs);
+          tdTime.title = formatExact(item.created_at_ms);
+          tr.append(tdTime);
+
+          const tdEnc = el("td");
+          tdEnc.append(
+            el(
+              "span",
+              item.encrypted ? "pill pill-e2ee" : "pill pill-plain",
+              item.encrypted ? "E2EE" : "Texto plano",
+            ),
+          );
+          tr.append(tdEnc);
+
+          const tdDetail = el("td");
+          if (item.encrypted) {
+            tdDetail.textContent = item.is_checkpoint
+              ? "Checkpoint cifrado"
+              : "Delta cifrado (zero-knowledge)";
+          } else {
+            const summary = (item.entity_summary || [])
+              .map((e) => `${e.entity_type}: ${e.count}`)
+              .join(", ");
+            const opsLabel = `${item.operations_count ?? 0} ops`;
+            tdDetail.textContent = summary ? `${opsLabel} (${summary})` : opsLabel;
+          }
+          tr.append(tdDetail);
+
+          tr.append(el("td", "tabular", formatBytes(item.payload_bytes)));
+          tbody.append(tr);
+        }
+        table.append(tbody);
+        activityContainerEl.append(table);
+      }
+
+      function renderOverview(data) {
+        const nowMs = data.server.server_time_ms || Date.now();
+        serverMetaEl.textContent = `v${data.server.version} · Protocolo v${data.server.protocol_version} · Actualizado ${new Date(nowMs).toLocaleTimeString()}`;
+        btnLogoutEl.hidden = !data.server.auth_protected;
+
+        kpiClientsEl.textContent = `${data.summary.online_devices_5m} / ${data.summary.total_devices}`;
+        kpiClientsSubEl.textContent = `${data.summary.active_devices_24h} activos en las últimas 24h`;
+
+        if (data.summary.last_push_at_ms) {
+          kpiLastPushEl.textContent = data.summary.last_push_device_name || "Dispositivo";
+          kpiLastPushSubEl.textContent = formatRelative(data.summary.last_push_at_ms, nowMs);
+        } else {
+          kpiLastPushEl.textContent = "Sin envíos";
+          kpiLastPushSubEl.textContent = "Esperando primer lote";
+        }
+
+        kpiEnvelopesEl.textContent = `${data.summary.total_envelopes}`;
+        kpiEnvelopesSubEl.textContent = `Seq #${data.summary.latest_seq} · ${data.summary.encrypted_envelopes} E2EE / ${data.summary.plaintext_envelopes} plano`;
+
+        kpiServerEl.textContent = formatBytes(data.server.db_size_bytes);
+        kpiServerSubEl.textContent = `Uptime: ${formatUptime(data.server.uptime_secs)}`;
+
+        const live = data.live_session;
+        if (live && live.active) {
+          const e2eeTag = live.encrypted ? "E2EE" : "plano";
+          kpiLiveEl.textContent = `${live.phase}`;
+          kpiLiveSubEl.textContent = `${live.owner_device_name || "Dispositivo"} · rev #${live.revision} (${e2eeTag})`;
+        } else {
+          kpiLiveEl.textContent = "Inactiva";
+          kpiLiveSubEl.textContent = live ? `rev #${live.revision}` : "Sin sesión activa";
+        }
+
+        renderDevices(data.devices || [], nowMs);
+        renderActivity(data.recent_activity || [], nowMs);
+      }
+
+      async function fetchOverview() {
+        const headers = {};
+        const secret = getSavedSecret();
+        if (secret) {
+          headers["X-Pomodorum-Secret"] = secret;
+        }
+        try {
+          const resp = await fetch("/v1/dashboard/overview", {
+            headers,
+            cache: "no-store",
+          });
+          if (resp.status === 401) {
+            dashboardViewEl.hidden = true;
+            btnCompactEl.hidden = true;
+            authViewEl.hidden = false;
+            serverMetaEl.textContent = "Autenticación requerida";
+            if (secret) {
+              saveSecret("");
+              showError("Secreto incorrecto o expirado.");
+            } else {
+              showError("");
+            }
+            return;
+          }
+          if (!resp.ok) {
+            const errData = await resp.json().catch(() => ({}));
+            throw new Error(errData.error || `HTTP ${resp.status}`);
+          }
+          const data = await resp.json();
+          showError("");
+          authViewEl.hidden = true;
+          dashboardViewEl.hidden = false;
+          btnCompactEl.hidden = false;
+          renderOverview(data);
+        } catch (err) {
+          showError(err instanceof Error ? err.message : "Error cargando el dashboard");
+        }
+      }
+
+      async function revokeDevice(dev) {
+        if (!window.confirm(`¿Revocar el acceso de "${dev.device_name}"?`)) {
+          return;
+        }
+        const headers = {};
+        const secret = getSavedSecret();
+        if (secret) {
+          headers["X-Pomodorum-Secret"] = secret;
+        }
+        try {
+          const resp = await fetch(`/v1/dashboard/devices/${encodeURIComponent(dev.device_id)}`, {
+            method: "DELETE",
+            headers,
+          });
+          if (!resp.ok) {
+            const errData = await resp.json().catch(() => ({}));
+            throw new Error(errData.error || `HTTP ${resp.status}`);
+          }
+          await fetchOverview();
+        } catch (err) {
+          showError(err instanceof Error ? err.message : "No se pudo revocar el dispositivo");
+        }
+      }
+
+      function resetPolling() {
+        if (pollHandle) {
+          clearInterval(pollHandle);
+          pollHandle = null;
+        }
+        if (autoRefresh) {
+          pollHandle = setInterval(() => {
+            if (!authViewEl.hidden) return;
+            void fetchOverview();
+          }, 5000);
+        }
+      }
+
+      authFormEl.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = secretInputEl.value.trim();
+        if (!val) return;
+        saveSecret(val);
+        secretInputEl.value = "";
+        void fetchOverview();
+      });
+
+      btnRefreshEl.addEventListener("click", () => {
+        void fetchOverview();
+      });
+
+      btnAutoEl.addEventListener("click", () => {
+        autoRefresh = !autoRefresh;
+        btnAutoEl.textContent = `Auto 5s: ${autoRefresh ? "ON" : "OFF"}`;
+        resetPolling();
+      });
+
+      btnCompactEl.addEventListener("click", async () => {
+        if (
+          !window.confirm(
+            "¿Eliminar sobres antiguos ya sincronizados por todos los dispositivos (conservando los últimos 50)?"
+          )
+        ) {
+          return;
+        }
+        const headers = { "Content-Type": "application/json" };
+        const secret = getSavedSecret();
+        if (secret) {
+          headers["X-Pomodorum-Secret"] = secret;
+        }
+        btnCompactEl.disabled = true;
+        try {
+          const resp = await fetch("/v1/dashboard/compact", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ keep_tail: 50 }),
+          });
+          if (!resp.ok) {
+            const errData = await resp.json().catch(() => ({}));
+            throw new Error(errData.error || `HTTP ${resp.status}`);
+          }
+          const res = await resp.json();
+          await fetchOverview();
+          serverMetaEl.textContent =
+            res.deleted_envelopes > 0
+              ? `Compactación completada: ${res.deleted_envelopes} sobres antiguos eliminados`
+              : "No había sobres antiguos elegibles para compactar";
+        } catch (err) {
+          showError(err instanceof Error ? err.message : "No se pudo compactar");
+        } finally {
+          btnCompactEl.disabled = false;
+        }
+      });
+
+      btnLogoutEl.addEventListener("click", () => {
+        saveSecret("");
+        dashboardViewEl.hidden = true;
+        btnCompactEl.hidden = true;
+        authViewEl.hidden = false;
+        showError("");
+      });
+
+      void fetchOverview();
+      resetPolling();
+    </script>
+  </body>
+</html>

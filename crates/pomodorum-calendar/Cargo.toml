@@ -1,0 +1,21 @@
+[package]
+name = "pomodorum-calendar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Conectores de calendario ICS/Webcal y CalDAV bidireccional para Pomodorum."
+
+[dependencies]
+chrono.workspace = true
+chrono-tz.workspace = true
+pomodorum-domain.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio.workspace = true

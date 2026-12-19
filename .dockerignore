@@ -1,0 +1,13 @@
+.git
+.gitea
+.agents
+target
+apps/pomodorum-client/node_modules
+apps/pomodorum-client/dist
+apps/pomodorum-client/src-tauri
+docs
+deploy
+*.db
+*.db-shm
+*.db-wal
+.env

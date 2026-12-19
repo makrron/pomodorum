@@ -1,0 +1,59 @@
+services:
+  pomodorum-sync-server:
+    image: ghcr.io/makrron/pomodorum-sync-server:0.4.1
+    restart: on-failure
+    ports:
+      - "8787:8787"
+    environment:
+      SYNC_BIND_ADDR: "0.0.0.0:8787"
+      SYNC_DB_PATH: "/data/sync/pomodorum-sync.db"
+      SYNC_PAIRING_SECRET: "${SYNC_PAIRING_SECRET:-}"
+    volumes:
+      - "${APP_DATA_DIR:-./data}:/data"
+    networks:
+      - pomodorum_net
+
+  pomodorum-web:
+    image: ghcr.io/makrron/pomodorum-web:0.4.1
+    restart: on-failure
+    depends_on:
+      - pomodorum-sync-server
+    ports:
+      - "${APP_PORT:-8788}:8788"
+    environment:
+      WEB_BIND_ADDR: "0.0.0.0:8788"
+      WEB_DATA_DIR: "/data/web"
+      WEB_DIST_DIR: "/app/dist"
+      WEB_SYNC_SERVER_URL: "http://pomodorum-sync-server:8787"
+      WEB_SYNC_PAIRING_SECRET: "${SYNC_PAIRING_SECRET:-}"
+      WEB_E2EE_PASSPHRASE: "${WEB_E2EE_PASSPHRASE:-}"
+      WEB_RELEASES_URL: "${WEB_RELEASES_URL:-https://github.com/makrron/pomodorum/releases}"
+      WEB_EXTENSION_URL: "${WEB_EXTENSION_URL:-https://github.com/makrron/pomodorum/releases}"
+      POMODORUM_MCP_BRIDGE_TOKEN: "${MCP_AUTH_TOKEN:-}"
+    volumes:
+      - "${APP_DATA_DIR:-./data}:/data"
+    networks:
+      - pomodorum_net
+
+  pomodorum-mcp:
+    image: ghcr.io/makrron/pomodorum-mcp:0.4.1
+    profiles: ["mcp"]
+    restart: on-failure
+    depends_on:
+      - pomodorum-web
+    ports:
+      - "8789:8789"
+    environment:
+      POMODORUM_DATA_DIR: "/data/web"
+      MCP_HTTP_BIND: "0.0.0.0:8789"
+      MCP_AUTH_TOKEN: "${MCP_AUTH_TOKEN:-}"
+      MCP_LIVE_BRIDGE_URL: "http://pomodorum-web:8788/api/v1/internal/mcp/call"
+      MCP_LIVE_BRIDGE_TOKEN: "${MCP_AUTH_TOKEN:-}"
+    volumes:
+      - "${APP_DATA_DIR:-./data}:/data"
+    networks:
+      - pomodorum_net
+
+networks:
+  pomodorum_net:
+    driver: bridge

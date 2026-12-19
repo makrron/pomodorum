@@ -1,0 +1,29 @@
+[package]
+name = "pomodorum-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Servidor web self-hosted (Axum + SSE) para Pomodorum en Umbrel/Docker."
+
+[dependencies]
+axum.workspace = true
+pomodorum-app = { path = "../pomodorum-app" }
+pomodorum-calendar = { path = "../pomodorum-calendar" }
+pomodorum-domain.workspace = true
+pomodorum-mcp = { path = "../pomodorum-mcp" }
+pomodorum-platform = { path = "../pomodorum-platform" }
+pomodorum-storage = { path = "../pomodorum-storage" }
+pomodorum-sync-client = { path = "../pomodorum-sync-client" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "net"] }
+tokio-stream.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tower.workspace = true

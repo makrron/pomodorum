@@ -1,0 +1,82 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Pomodorum",
+  "version": "0.4.1",
+  "identifier": "io.github.makrron.pomodorum",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Pomodorum",
+        "width": 920,
+        "height": 680,
+        "minWidth": 380,
+        "minHeight": 560,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "Temporizador de enfoque profundo, agenda diaria y analítica local-first",
+    "longDescription": "Pomodorum es una aplicación multiplataforma local-first de trabajo profundo inspirada en Session, con agenda diaria, importación PPF v1, calendario editable, bloqueador de distracciones y analítica.",
+    "license": "AGPL-3.0-or-later",
+    "publisher": "Pomodorum",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "linux": {
+      "deb": {
+        "section": "utils",
+        "priority": "optional"
+      },
+      "rpm": {
+        "release": "1"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "Spanish",
+          "English"
+        ]
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUzQTUxMUFFREU4MjkwMjMKUldRamtJTGVyaEdsVTVtaE1KeTkzYmdEVjdialArRW8zanJGSU5vcE5KMWs0ZS9TVWxmU083SG4K",
+      "endpoints": [
+        "https://github.com/makrron/pomodorum/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

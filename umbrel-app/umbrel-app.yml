@@ -1,0 +1,23 @@
+manifestVersion: 1
+id: pomodorum
+category: productivity
+name: Pomodorum
+version: "0.4.1"
+tagline: Mindful deep work timer, daily agenda and E2EE local-first sync
+description: >-
+  Pomodorum is a calm, local-first deep work and Pomodoro suite inspired by Session.
+  This unified Umbrel stack deploys the self-hosted web client, the zero-knowledge
+  E2EE delta sync server (with live session sync and observability dashboard), and an
+  optional authenticated remote MCP server for AI assistants over LAN or Tailscale.
+developer: makrron
+website: https://github.com/makrron/pomodorum
+dependencies: []
+repo: https://github.com/makrron/pomodorum
+support: https://github.com/makrron/pomodorum/issues
+port: 8788
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: makrron
+submission: https://github.com/makrron/pomodorum

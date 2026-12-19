@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pomodorum — Pausa consciente</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="shield-page">
+    <main class="shield-card">
+      <div class="shield-header">
+        <div class="brand">
+          <img src="icons/64x64.png" alt="Pomodorum" />
+          <span>Pomodorum Focus Shield</span>
+        </div>
+        <span id="mode-pill" class="pill pill-focus">Focus activo</span>
+      </div>
+
+      <div id="timer-readout" class="timer-readout tabular">--:--</div>
+      <h1 id="intention-title" class="intention-title">Mantén el enfoque</h1>
+      <p id="category-line" class="meta-line"></p>
+
+      <div class="rule-box">
+        <div>Sitio detenido por regla: <strong id="blocked-rule">—</strong></div>
+        <div id="blocked-url" class="small-muted" style="margin-top: 4px"></div>
+      </div>
+
+      <div class="actions-stack">
+        <button id="btn-return-focus" class="btn btn-primary" type="button">
+          Volver al enfoque
+        </button>
+      </div>
+
+      <p class="shield-note">
+        Este sitio está bloqueado mientras dure tu sesión de enfoque. Para acceder, termina la sesión o desactiva el bloqueador en Pomodorum.
+      </p>
+    </main>
+    <script type="module" src="shield.js"></script>
+  </body>
+</html>

@@ -1,0 +1,65 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+*.pdb
+Cargo.lock.bak
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+.pnpm-store/
+*.tsbuildinfo
+
+# Tauri v2 (Desktop & Mobile generated artifacts)
+apps/pomodorum-client/src-tauri/target/
+apps/pomodorum-client/src-tauri/gen/
+*.AppImage
+*.deb
+*.rpm
+*.dmg
+*.app
+*.msi
+*.exe
+*.apk
+*.aab
+*.ipa
+
+# Mobile signing & CocoaPods
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+Pods/
+
+# SQLite & Local Databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Logs
+*.log
+logs/
+
+# Python
+__pycache__/
+*.py[cod]

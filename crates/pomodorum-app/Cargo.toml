@@ -1,0 +1,25 @@
+[package]
+name = "pomodorum-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Capa de aplicación de Pomodorum: casos de uso, orquestación de efectos y bus de eventos."
+
+[dependencies]
+chrono.workspace = true
+chrono-tz.workspace = true
+pomodorum-domain.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+pomodorum-calendar = { path = "../pomodorum-calendar" }
+pomodorum-platform = { path = "../pomodorum-platform" }
+pomodorum-storage = { path = "../pomodorum-storage" }
+tempfile.workspace = true

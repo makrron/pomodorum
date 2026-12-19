@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pomodorum Focus Shield</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="popup-body">
+    <div class="popup-header">
+      <div class="brand">
+        <img src="icons/32x32.png" alt="Pomodorum" />
+        <span style="color: var(--text-primary)">Pomodorum</span>
+      </div>
+      <span id="conn-badge" class="small-muted">
+        <span id="conn-dot" class="status-dot dot-off"></span>
+        <span id="conn-label">Sin conexión</span>
+      </span>
+    </div>
+
+    <section class="popup-card">
+      <div class="popup-row">
+        <strong id="session-phase" style="font-size: 13px">En reposo</strong>
+        <span id="session-timer" class="tabular" style="font-size: 16px; font-weight: 700">00:00</span>
+      </div>
+      <div id="session-intention" class="small-muted" style="margin-top: 4px">
+        Inicia una sesión en Pomodorum Desktop para activar el escudo web.
+      </div>
+    </section>
+
+    <section id="telemetry-section" class="popup-card" hidden>
+      <div class="popup-row" style="margin-bottom: 6px">
+        <span id="today-summary" style="font-size: 12px; font-weight: 600">0/8 sesiones · 0 min</span>
+        <span id="rules-count" class="small-muted">0 reglas</span>
+      </div>
+      <div class="progress-track">
+        <div id="today-progress" class="progress-fill" style="width: 0%"></div>
+      </div>
+
+      <div class="popup-row" style="margin-top: 10px">
+        <span class="small-muted" style="display: flex; align-items: center">
+          <span id="sync-dot" class="status-dot dot-off"></span>
+          <span id="sync-label">Sin configurar</span>
+          <span id="sync-e2ee" class="badge-e2ee" hidden>E2EE</span>
+        </span>
+        <button id="btn-sync-backend" class="btn btn-secondary" type="button" style="padding: 4px 8px; font-size: 11px" hidden>
+          Sincronizar
+        </button>
+      </div>
+      <div id="sync-meta" class="small-muted" style="margin-top: 4px"></div>
+      <p id="sync-feedback" class="small-muted" style="margin: 6px 0 0" hidden></p>
+    </section>
+
+    <section id="tab-actions" class="popup-card" hidden>
+      <div class="small-muted" style="margin-bottom: 8px">
+        Sitio actual: <strong id="tab-host" style="color: var(--text-primary)"></strong>
+      </div>
+      <label class="small-muted" style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px">
+        <input id="chk-active-cat" type="checkbox" />
+        <span>Asociar a la categoría activa</span>
+      </label>
+      <div class="actions-stack">
+        <button id="btn-block-site" class="btn btn-primary" type="button">
+          Bloquear este sitio en sesiones
+        </button>
+        <button id="btn-block-path" class="btn btn-secondary" type="button" hidden>
+          Bloquear solo esta ruta
+        </button>
+      </div>
+      <p id="action-feedback" class="small-muted" style="margin: 8px 0 0" hidden></p>
+    </section>
+
+    <section id="pairing-section" class="popup-card" style="margin-bottom: 0">
+      <div class="popup-row" style="margin-bottom: 6px">
+        <span class="small-muted">Emparejamiento con Desktop</span>
+        <button id="btn-sync" class="btn btn-secondary" type="button" style="padding: 4px 8px; font-size: 11px">
+          Sincronizar
+        </button>
+      </div>
+      <div style="display: flex; gap: 6px">
+        <input
+          id="pair-input"
+          class="input"
+          type="text"
+          placeholder="Pega pomodorum-ext://127.0.0.1:..."
+          style="padding: 7px 9px; font-size: 12px"
+        />
+        <button id="btn-pair" class="btn btn-secondary" type="button" style="padding: 7px 10px; font-size: 12px">
+          Unir
+        </button>
+      </div>
+      <p id="pair-feedback" class="small-muted" style="margin: 6px 0 0" hidden></p>
+    </section>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
