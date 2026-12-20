@@ -12,13 +12,31 @@ End-to-end encrypted multi-device sync · Self-hosted web app · Browser distrac
 [![Built with Rust](https://img.shields.io/badge/Rust-Tauri_v2-orange?style=flat-square&logo=rust)](https://www.rust-lang.org/)
 [![Docker Multi-Arch](https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ED?style=flat-square&logo=docker)](https://github.com/makrron/pomodorum/pkgs/container/pomodorum-web)
 
-[Downloads](#downloads) · [Features](#features) · [Self-Hosting](#self-hosting-with-docker-compose) · [AI & MCP](#ai-assistants-mcp) · [Wiki](https://github.com/makrron/pomodorum/wiki) · [Build from Source](#building-from-source)
+[Screenshots](#screenshots) · [Downloads](#downloads) · [Features](#features) · [Self-Hosting](#self-hosting-with-docker-compose) · [AI & MCP](#ai-assistants-mcp) · [Wiki](https://github.com/makrron/pomodorum/wiki) · [Build from Source](#building-from-source)
 
 </div>
 
 ---
 
 Inspired by [Session](https://stayinsession.com/), **Pomodorum** is designed for uninterrupted focus without cloud lock-in, subscriptions, or telemetry. Your data stays on your devices in SQLite WAL, syncs privately with optional zero-knowledge encryption, and works completely offline.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/focus-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/focus-light.png" />
+    <img src="assets/screenshots/focus-dark.png" alt="Pomodorum focus timer and 24-hour timeline" width="100%" />
+  </picture>
+</p>
+
+## Screenshots
+
+| Focus Dial & Timeline (Light Mode) | Daily Agenda & Time Budget |
+| :---: | :---: |
+| ![Focus dial and 24h timeline in light mode](assets/screenshots/focus-light.png) | ![Daily Agenda with capture inbox, Top 3 priorities, and Time Budget](assets/screenshots/agenda.png) |
+
+| Tasks & Time Estimates | Analytics & Session Reflections |
+| :---: | :---: |
+| ![Tasks view with progress bars, estimates, and recurrence](assets/screenshots/tasks.png) | ![Monthly analytics chart, focus ratings, and session log](assets/screenshots/analytics.png) |
 
 ## Features
 
@@ -181,6 +199,8 @@ npm run tauri dev
 ├── apps/
 │   ├── pomodorum-client/        # React 19 + TypeScript + Tailwind v4 UI & Tauri v2 shell
 │   └── pomodorum-extension/     # WebExtension MV3 (Chrome / Brave / Edge / Firefox)
+├── assets/
+│   └── screenshots/             # UI showcase screenshots (dark/light, agenda, tasks, analytics)
 ├── crates/
 │   ├── pomodorum-domain/        # Pure FSM, entities & ports (zero I/O)
 │   ├── pomodorum-app/           # Application services & background loops
