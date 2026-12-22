@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use pomodorum_domain::DomainError;
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn command_exists(bin: &str) -> bool {
     crate::host_command("which")
         .arg(bin)
@@ -50,7 +50,7 @@ impl OsDndController {
         }
         #[cfg(target_os = "macos")]
         {
-            command_exists("defaults")
+            false
         }
         #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         {

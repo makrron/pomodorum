@@ -4,6 +4,25 @@
  */
 
 /**
+ * Removes all consecutive trailing occurrences of a single character in O(n) time
+ * without regular-expression backtracking.
+ *
+ * @param {string} value
+ * @param {string} char
+ * @returns {string}
+ */
+export function trimTrailingChar(value, char) {
+  const str = String(value || "");
+  if (!char || str.length === 0) return str;
+  const code = char.charCodeAt(0);
+  let end = str.length;
+  while (end > 0 && str.charCodeAt(end - 1) === code) {
+    end -= 1;
+  }
+  return end === str.length ? str : str.slice(0, end);
+}
+
+/**
  * @param {string} raw
  * @returns {{ port: number, token: string } | null}
  */
@@ -40,7 +59,9 @@ export function normalizeHost(pattern) {
   if (host.startsWith("https://")) host = host.slice(8);
   else if (host.startsWith("http://")) host = host.slice(7);
   host = host.split(/[/?#]/)[0].trim();
-  host = host.split(":")[0].replace(/^\*\./, "").replace(/\.+$/, "");
+  host = host.split(":")[0];
+  if (host.startsWith("*.")) host = host.slice(2);
+  host = trimTrailingChar(host, ".");
   if (
     !host ||
     !host.includes(".") ||
@@ -101,7 +122,7 @@ export function evaluateUrl(urlString, state) {
     return { blocked: false, matchedRule: null, host: null };
   }
 
-  const host = parsed.hostname.toLowerCase().replace(/\.+$/, "");
+  const host = trimTrailingChar(parsed.hostname.toLowerCase(), ".");
   if (
     !host ||
     host === "localhost" ||
@@ -111,7 +132,7 @@ export function evaluateUrl(urlString, state) {
     return { blocked: false, matchedRule: null, host };
   }
 
-  const trimmedPath = parsed.pathname.toLowerCase().replace(/\/+$/, "");
+  const trimmedPath = trimTrailingChar(parsed.pathname.toLowerCase(), "/");
   const urlPath = trimmedPath || "/";
 
   const rules = Array.isArray(state.rules) ? state.rules : [];

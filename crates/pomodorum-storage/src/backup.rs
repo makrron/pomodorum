@@ -81,6 +81,7 @@ pub(crate) async fn vacuum_into_file(
         .parent()
         .ok_or_else(|| DomainError::Storage("ruta destino sin directorio padre".to_string()))?;
     std::fs::create_dir_all(parent).map_err(storage_err)?;
+    crate::harden_private_dir(parent);
 
     let filename = dest_path
         .file_name()
@@ -96,7 +97,10 @@ pub(crate) async fn vacuum_into_file(
 
     let escaped = escape_sqlite_literal(&tmp_path)?;
     let vacuum_sql = format!("VACUUM INTO '{escaped}'");
-    if let Err(err) = sqlx::query(&vacuum_sql).execute(pool).await {
+    if let Err(err) = sqlx::query(sqlx::AssertSqlSafe(vacuum_sql))
+        .execute(pool)
+        .await
+    {
         let _ = std::fs::remove_file(&tmp_path);
         return Err(storage_err(err));
     }
@@ -105,6 +109,7 @@ pub(crate) async fn vacuum_into_file(
         let _ = std::fs::remove_file(&tmp_path);
         return Err(storage_err(err));
     }
+    crate::harden_private_file(dest_path);
 
     let meta = std::fs::metadata(dest_path).map_err(storage_err)?;
     let created_at_ms = meta
@@ -162,11 +167,11 @@ async fn verify_sqlite_integrity_file(path: &Path) -> Result<bool, DomainError> 
 
 async fn table_columns(
     conn: &mut sqlx::SqliteConnection,
-    schema: &str,
+    schema: &'static str,
     table: &str,
 ) -> Result<Vec<String>, DomainError> {
     let sql = format!("PRAGMA {schema}.table_info({})", quote_ident(table));
-    let rows = sqlx::query(&sql)
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
         .fetch_all(&mut *conn)
         .await
         .map_err(storage_err)?;
@@ -188,7 +193,7 @@ async fn run_restore_copy(
         .map_err(storage_err)?;
 
     let attach_sql = format!("ATTACH DATABASE '{escaped_src}' AS restore_src;");
-    if let Err(err) = conn.execute(attach_sql.as_str()).await {
+    if let Err(err) = conn.execute(sqlx::AssertSqlSafe(attach_sql)).await {
         let _ = conn.execute("PRAGMA foreign_keys = ON;").await;
         return Err(storage_err(err));
     }
@@ -220,7 +225,7 @@ async fn run_restore_copy(
             let table: String = row.try_get("name").map_err(storage_err)?;
             let q_table = quote_ident(&table);
             let del_sql = format!("DELETE FROM main.{q_table};");
-            conn.execute(del_sql.as_str())
+            conn.execute(sqlx::AssertSqlSafe(del_sql))
                 .await
                 .map_err(storage_err)?;
 
@@ -245,7 +250,7 @@ async fn run_restore_copy(
             let insert_sql = format!(
                 "INSERT INTO main.{q_table} ({col_list}) SELECT {col_list} FROM restore_src.{q_table};"
             );
-            conn.execute(insert_sql.as_str())
+            conn.execute(sqlx::AssertSqlSafe(insert_sql))
                 .await
                 .map_err(storage_err)?;
         }

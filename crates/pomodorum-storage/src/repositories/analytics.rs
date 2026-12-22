@@ -159,22 +159,24 @@ impl AnalyticsReader for SqliteStorage {
             let mut task_breakdown = Vec::with_capacity(task_totals.len());
             if !task_totals.is_empty() {
                 let ids: Vec<String> = task_totals.keys().map(|tid| tid.0.to_string()).collect();
-                let placeholders = vec!["?"; ids.len()].join(", ");
-                let sql = format!(
-                    r#"
-                    SELECT t.id, t.title, t.status, t.priority, t.category_id,
-                           t.estimated_mins, t.completed_at_ms,
-                           c.name AS category_name, c.color_hex AS category_color_hex
-                    FROM tasks t
-                    LEFT JOIN categories c ON c.id = t.category_id
-                    WHERE t.id IN ({placeholders})
-                    "#
+                let mut qb: sqlx::QueryBuilder<sqlx::Sqlite> = sqlx::QueryBuilder::new(
+                    "SELECT t.id, t.title, t.status, t.priority, t.category_id, \
+                     t.estimated_mins, t.completed_at_ms, \
+                     c.name AS category_name, c.color_hex AS category_color_hex \
+                     FROM tasks t \
+                     LEFT JOIN categories c ON c.id = t.category_id \
+                     WHERE t.id IN (",
                 );
-                let mut query = sqlx::query(&sql);
+                let mut separated = qb.separated(", ");
                 for id in &ids {
-                    query = query.bind(id);
+                    separated.push_bind(id);
                 }
-                let rows = query.fetch_all(&self.pool).await.map_err(storage_err)?;
+                separated.push_unseparated(")");
+                let rows = qb
+                    .build()
+                    .fetch_all(&self.pool)
+                    .await
+                    .map_err(storage_err)?;
                 for row in rows {
                     let id_raw: String = row.get("id");
                     let tid = TaskId(parse_uuid(&id_raw)?);

@@ -1,5 +1,7 @@
 use crate::events::DomainEvent;
-use crate::model::{BreakKind, CategoryId, Session, SessionId, SessionKind, SessionStatus, TaskId};
+use crate::model::{
+    BreakKind, CategoryId, Session, SessionId, SessionKind, SessionStatus, TaskId, UiLanguage,
+};
 
 use super::state::{
     RemoteLiveSnapshot, SoundCue, TimerContext, TimerState, MAX_ADJUSTED_DURATION_MS,
@@ -16,10 +18,12 @@ pub enum TimerEffect {
         actual_duration_ms: u64,
         paused_duration_ms: u64,
         ended_at_ms: i64,
+        event: DomainEvent,
     },
     PersistSessionExtended {
         session_id: SessionId,
         new_planned_duration_ms: u64,
+        delta_ms: i64,
     },
     PersistSessionDetails {
         session_id: SessionId,
@@ -169,9 +173,11 @@ pub(super) fn begin_break_effects(
         kind: session_kind,
         category_id: None,
         task_id: None,
-        intention: match kind {
-            BreakKind::Short => "Descanso corto".to_string(),
-            BreakKind::Long => "Descanso largo".to_string(),
+        intention: match (ctx.language, kind) {
+            (UiLanguage::En, BreakKind::Short) => "Short break".to_string(),
+            (UiLanguage::En, BreakKind::Long) => "Long break".to_string(),
+            (UiLanguage::Es, BreakKind::Short) => "Descanso corto".to_string(),
+            (UiLanguage::Es, BreakKind::Long) => "Descanso largo".to_string(),
         },
         notes: String::new(),
         focus_rating: None,

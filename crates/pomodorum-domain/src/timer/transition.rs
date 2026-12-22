@@ -1,6 +1,6 @@
 use crate::error::DomainError;
 use crate::events::DomainEvent;
-use crate::model::{IdleResolution, SessionStatus};
+use crate::model::{IdleResolution, SessionStatus, UiLanguage};
 
 use super::effects::{
     begin_break_effects, begin_focus_effects, clamp_duration_delta, format_mm_ss, suggest_break,
@@ -8,6 +8,69 @@ use super::effects::{
 };
 use super::remote::apply_sync_from_remote;
 use super::state::{SoundCue, TimerContext, TimerInput, TimerState, MIN_ADJUSTED_DURATION_MS};
+
+fn tray_paused_label(lang: UiLanguage, remaining_ms: u64) -> String {
+    let prefix = match lang {
+        UiLanguage::En => "Paused",
+        UiLanguage::Es => "Pausa",
+    };
+    format!("{prefix} {}", format_mm_ss(remaining_ms))
+}
+
+fn tray_reflect_label(lang: UiLanguage) -> String {
+    match lang {
+        UiLanguage::En => "Reflect".to_string(),
+        UiLanguage::Es => "Reflexiona".to_string(),
+    }
+}
+
+fn focus_completed_notification(lang: UiLanguage, intention: &str, overflow: bool) -> TimerEffect {
+    match lang {
+        UiLanguage::En => TimerEffect::Notify {
+            title: "Session completed".to_string(),
+            body: if intention.is_empty() {
+                if overflow {
+                    "Time is up. You can keep going in overflow or take a break.".to_string()
+                } else {
+                    "Take a moment to reflect.".to_string()
+                }
+            } else {
+                format!("Completed: {intention}")
+            },
+        },
+        UiLanguage::Es => TimerEffect::Notify {
+            title: "Sesión completada".to_string(),
+            body: if intention.is_empty() {
+                if overflow {
+                    "Tiempo cumplido. Puedes continuar en overflow o tomar un descanso.".to_string()
+                } else {
+                    "Tómate un momento para reflexionar.".to_string()
+                }
+            } else {
+                format!("Completaste: {intention}")
+            },
+        },
+    }
+}
+
+fn break_completed_notification(lang: UiLanguage) -> TimerEffect {
+    match lang {
+        UiLanguage::En => TimerEffect::Notify {
+            title: "Break finished".to_string(),
+            body: "Ready for your next focus block.".to_string(),
+        },
+        UiLanguage::Es => TimerEffect::Notify {
+            title: "Descanso finalizado".to_string(),
+            body: "Listo para tu siguiente bloque de enfoque.".to_string(),
+        },
+    }
+}
+
+fn signed_duration_delta(previous_ms: u64, next_ms: u64) -> i64 {
+    next_ms
+        .cast_signed()
+        .saturating_sub(previous_ms.cast_signed())
+}
 
 /// Función pura de transición de la máquina de estados del temporizador.
 pub fn transition(
@@ -93,6 +156,7 @@ pub fn transition(
                         TimerEffect::PersistSessionExtended {
                             session_id,
                             new_planned_duration_ms: next_planned,
+                            delta_ms: signed_duration_delta(planned_duration_ms, next_planned),
                         },
                         TimerEffect::UpdateTray {
                             label: format_mm_ss(remaining_ms),
@@ -149,7 +213,7 @@ pub fn transition(
                         paused_at_ms,
                     },
                     vec![TimerEffect::UpdateTray {
-                        label: format!("Pausa {}", format_mm_ss(next_remaining)),
+                        label: tray_paused_label(ctx.language, next_remaining),
                         active: false,
                     }],
                 ))
@@ -177,9 +241,10 @@ pub fn transition(
                         TimerEffect::PersistSessionExtended {
                             session_id,
                             new_planned_duration_ms: next_planned,
+                            delta_ms: signed_duration_delta(planned_duration_ms, next_planned),
                         },
                         TimerEffect::UpdateTray {
-                            label: format!("Pausa {}", format_mm_ss(remaining_ms)),
+                            label: tray_paused_label(ctx.language, remaining_ms),
                             active: false,
                         },
                     ],
@@ -290,6 +355,7 @@ pub fn transition(
                         TimerEffect::PersistSessionExtended {
                             session_id,
                             new_planned_duration_ms: next_planned,
+                            delta_ms: signed_duration_delta(planned_duration_ms, next_planned),
                         },
                         TimerEffect::UpdateTray {
                             label: format!("+{}", format_mm_ss(next_overtime)),
@@ -323,6 +389,7 @@ pub fn transition(
                         task_id,
                         intention,
                         focus_duration_ms: duration_ms,
+                        breathing_duration_ms: b_ms,
                         started_at_ms: ctx.now_monotonic_ms,
                         remaining_ms: b_ms,
                         last_tick_ms: ctx.now_monotonic_ms,
@@ -384,6 +451,7 @@ pub fn transition(
                 task_id,
                 intention,
                 focus_duration_ms,
+                breathing_duration_ms,
                 started_at_ms,
                 remaining_ms,
                 last_tick_ms,
@@ -409,6 +477,7 @@ pub fn transition(
                         task_id,
                         intention,
                         focus_duration_ms,
+                        breathing_duration_ms,
                         started_at_ms,
                         remaining_ms: next_remaining,
                         last_tick_ms: ctx.now_monotonic_ms,
@@ -475,15 +544,7 @@ pub fn transition(
                         active: true,
                     },
                     TimerEffect::PlaySound(SoundCue::SessionComplete),
-                    TimerEffect::Notify {
-                        title: "Sesión completada".to_string(),
-                        body: if intention.is_empty() {
-                            "Tiempo cumplido. Puedes continuar en overflow o tomar un descanso."
-                                .to_string()
-                        } else {
-                            format!("Completaste: {intention}")
-                        },
-                    },
+                    focus_completed_notification(ctx.language, &intention, true),
                 ];
                 return Ok((
                     TimerState::FocusOverflow {
@@ -509,9 +570,6 @@ pub fn transition(
                     actual_duration_ms,
                     paused_duration_ms: paused_total_ms,
                     ended_at_ms: ctx.now_utc_ms,
-                },
-                TimerEffect::PersistEvent {
-                    session_id,
                     event: DomainEvent::SessionCompleted {
                         occurred_at_ms: ctx.now_utc_ms,
                         actual_duration_ms,
@@ -521,21 +579,14 @@ pub fn transition(
                 TimerEffect::SetDnd { enabled: false },
                 TimerEffect::UpdateTray {
                     label: if ctx.ask_for_reflection {
-                        "Reflexiona".to_string()
+                        tray_reflect_label(ctx.language)
                     } else {
                         String::new()
                     },
                     active: false,
                 },
                 TimerEffect::PlaySound(SoundCue::SessionComplete),
-                TimerEffect::Notify {
-                    title: "Sesión completada".to_string(),
-                    body: if intention.is_empty() {
-                        "Tómate un momento para reflexionar.".to_string()
-                    } else {
-                        format!("Completaste: {intention}")
-                    },
-                },
+                focus_completed_notification(ctx.language, &intention, false),
             ];
 
             if ctx.ask_for_reflection {
@@ -610,22 +661,17 @@ pub fn transition(
             let elapsed = ctx.now_monotonic_ms.saturating_sub(last_tick_ms);
             let total_overtime = overtime_ms.saturating_add(elapsed);
             let actual_duration_ms = planned_duration_ms.saturating_add(total_overtime);
-            let mut effects = vec![
-                TimerEffect::PersistSessionFinished {
-                    session_id,
-                    status: SessionStatus::Completed,
+            let mut effects = vec![TimerEffect::PersistSessionFinished {
+                session_id,
+                status: SessionStatus::Completed,
+                actual_duration_ms,
+                paused_duration_ms: paused_total_ms,
+                ended_at_ms: ctx.now_utc_ms,
+                event: DomainEvent::SessionCompleted {
+                    occurred_at_ms: ctx.now_utc_ms,
                     actual_duration_ms,
-                    paused_duration_ms: paused_total_ms,
-                    ended_at_ms: ctx.now_utc_ms,
                 },
-                TimerEffect::PersistEvent {
-                    session_id,
-                    event: DomainEvent::SessionCompleted {
-                        occurred_at_ms: ctx.now_utc_ms,
-                        actual_duration_ms,
-                    },
-                },
-            ];
+            }];
 
             if let Some((break_id, kind, duration_ms)) = start_break {
                 let (break_state, mut break_effects) =
@@ -636,7 +682,7 @@ pub fn transition(
 
             if go_to_reflection {
                 effects.push(TimerEffect::UpdateTray {
-                    label: "Reflexiona".to_string(),
+                    label: tray_reflect_label(ctx.language),
                     active: false,
                 });
                 Ok((
@@ -680,9 +726,6 @@ pub fn transition(
                     actual_duration_ms,
                     paused_duration_ms: paused_total_ms,
                     ended_at_ms: ctx.now_utc_ms,
-                },
-                TimerEffect::PersistEvent {
-                    session_id,
                     event: DomainEvent::SessionAbandoned {
                         occurred_at_ms: ctx.now_utc_ms,
                         actual_duration_ms,
@@ -722,7 +765,7 @@ pub fn transition(
                 TimerEffect::SetBlocker { enabled: false },
                 TimerEffect::SetDnd { enabled: false },
                 TimerEffect::UpdateTray {
-                    label: format!("Pausa {}", format_mm_ss(next_remaining)),
+                    label: tray_paused_label(ctx.language, next_remaining),
                     active: false,
                 },
             ];
@@ -805,13 +848,7 @@ pub fn transition(
                 TimerEffect::PersistSessionExtended {
                     session_id,
                     new_planned_duration_ms: new_planned,
-                },
-                TimerEffect::PersistEvent {
-                    session_id,
-                    event: DomainEvent::SessionExtended {
-                        occurred_at_ms: ctx.now_utc_ms,
-                        extra_ms,
-                    },
+                    delta_ms: signed_duration_delta(planned_duration_ms, new_planned),
                 },
                 TimerEffect::UpdateTray {
                     label: format_mm_ss(new_remaining),
@@ -852,6 +889,7 @@ pub fn transition(
                 TimerEffect::PersistSessionExtended {
                     session_id,
                     new_planned_duration_ms: new_planned,
+                    delta_ms: signed_duration_delta(planned_duration_ms, new_planned),
                 },
                 TimerEffect::UpdateTray {
                     label: format_mm_ss(new_remaining),
@@ -892,9 +930,10 @@ pub fn transition(
                 TimerEffect::PersistSessionExtended {
                     session_id,
                     new_planned_duration_ms: new_planned,
+                    delta_ms: signed_duration_delta(planned_duration_ms, new_planned),
                 },
                 TimerEffect::UpdateTray {
-                    label: format!("Pausa {}", format_mm_ss(new_remaining)),
+                    label: tray_paused_label(ctx.language, new_remaining),
                     active: false,
                 },
             ];
@@ -944,6 +983,7 @@ pub fn transition(
             TimerState::Breathing {
                 session_id,
                 focus_duration_ms,
+                breathing_duration_ms,
                 started_at_ms,
                 remaining_ms,
                 last_tick_ms,
@@ -963,6 +1003,7 @@ pub fn transition(
                     task_id,
                     intention,
                     focus_duration_ms,
+                    breathing_duration_ms,
                     started_at_ms,
                     remaining_ms,
                     last_tick_ms,
@@ -1111,9 +1152,6 @@ pub fn transition(
                     actual_duration_ms,
                     paused_duration_ms: paused_total_ms,
                     ended_at_ms: ctx.now_utc_ms,
-                },
-                TimerEffect::PersistEvent {
-                    session_id,
                     event: DomainEvent::SessionCompleted {
                         occurred_at_ms: ctx.now_utc_ms,
                         actual_duration_ms,
@@ -1122,7 +1160,7 @@ pub fn transition(
                 TimerEffect::SetBlocker { enabled: false },
                 TimerEffect::SetDnd { enabled: false },
                 TimerEffect::UpdateTray {
-                    label: "Reflexiona".to_string(),
+                    label: tray_reflect_label(ctx.language),
                     active: false,
                 },
                 TimerEffect::PlaySound(SoundCue::SessionComplete),
@@ -1171,9 +1209,6 @@ pub fn transition(
                     actual_duration_ms,
                     paused_duration_ms: total_paused,
                     ended_at_ms: ctx.now_utc_ms,
-                },
-                TimerEffect::PersistEvent {
-                    session_id,
                     event: DomainEvent::SessionCompleted {
                         occurred_at_ms: ctx.now_utc_ms,
                         actual_duration_ms,
@@ -1182,7 +1217,7 @@ pub fn transition(
                 TimerEffect::SetBlocker { enabled: false },
                 TimerEffect::SetDnd { enabled: false },
                 TimerEffect::UpdateTray {
-                    label: "Reflexiona".to_string(),
+                    label: tray_reflect_label(ctx.language),
                     active: false,
                 },
                 TimerEffect::PlaySound(SoundCue::SessionComplete),
@@ -1225,9 +1260,6 @@ pub fn transition(
                     actual_duration_ms,
                     paused_duration_ms: paused_total_ms,
                     ended_at_ms: ctx.now_utc_ms,
-                },
-                TimerEffect::PersistEvent {
-                    session_id,
                     event: DomainEvent::SessionAbandoned {
                         occurred_at_ms: ctx.now_utc_ms,
                         actual_duration_ms,
@@ -1264,9 +1296,6 @@ pub fn transition(
                     actual_duration_ms,
                     paused_duration_ms: total_paused,
                     ended_at_ms: ctx.now_utc_ms,
-                },
-                TimerEffect::PersistEvent {
-                    session_id,
                     event: DomainEvent::SessionAbandoned {
                         occurred_at_ms: ctx.now_utc_ms,
                         actual_duration_ms,
@@ -1340,10 +1369,7 @@ pub fn transition(
                         active: true,
                     },
                     TimerEffect::PlaySound(SoundCue::BreakComplete),
-                    TimerEffect::Notify {
-                        title: "Descanso finalizado".to_string(),
-                        body: "Listo para tu siguiente bloque de enfoque.".to_string(),
-                    },
+                    break_completed_notification(ctx.language),
                 ];
                 return Ok((
                     TimerState::BreakOverflow {
@@ -1364,9 +1390,6 @@ pub fn transition(
                     actual_duration_ms: planned_duration_ms,
                     paused_duration_ms: 0,
                     ended_at_ms: ctx.now_utc_ms,
-                },
-                TimerEffect::PersistEvent {
-                    session_id,
                     event: DomainEvent::BreakCompleted {
                         occurred_at_ms: ctx.now_utc_ms,
                     },
@@ -1376,10 +1399,7 @@ pub fn transition(
                     active: false,
                 },
                 TimerEffect::PlaySound(SoundCue::BreakComplete),
-                TimerEffect::Notify {
-                    title: "Descanso finalizado".to_string(),
-                    body: "Listo para tu siguiente bloque de enfoque.".to_string(),
-                },
+                break_completed_notification(ctx.language),
             ];
             Ok((TimerState::Idle, effects))
         }
@@ -1430,9 +1450,6 @@ pub fn transition(
                     actual_duration_ms: actual,
                     paused_duration_ms: 0,
                     ended_at_ms: ctx.now_utc_ms,
-                },
-                TimerEffect::PersistEvent {
-                    session_id,
                     event: DomainEvent::BreakCompleted {
                         occurred_at_ms: ctx.now_utc_ms,
                     },
@@ -1465,9 +1482,6 @@ pub fn transition(
                     actual_duration_ms: actual,
                     paused_duration_ms: 0,
                     ended_at_ms: ctx.now_utc_ms,
-                },
-                TimerEffect::PersistEvent {
-                    session_id,
                     event: DomainEvent::BreakSkipped {
                         occurred_at_ms: ctx.now_utc_ms,
                     },

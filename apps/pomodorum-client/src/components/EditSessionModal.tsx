@@ -68,16 +68,23 @@ export function EditSessionModal({
   );
   const [startHm, setStartHm] = useState(() => formatHm(initialStartMs));
   const [endHm, setEndHm] = useState(() => formatHm(initialEndMs));
-  const [durationMins, setDurationMins] = useState(() =>
-    Math.max(1, Math.min(720, Math.round(initialSpanMs / 60_000))),
+  const [durationDraft, setDurationDraft] = useState(() =>
+    String(Math.max(1, Math.min(720, Math.round(initialSpanMs / 60_000)))),
   );
 
   const parsedStartMs = combineIsoAndTime(dateIso, startHm);
   const parsedEndMs = combineIsoAndTime(dateIso, endHm);
   const spanMins = Math.round((parsedEndMs - parsedStartMs) / 60_000);
+  const parsedDuration = Number.parseInt(durationDraft, 10);
+  const isDurationDraftValid =
+    durationDraft.trim() !== "" &&
+    Number.isFinite(parsedDuration) &&
+    parsedDuration >= 1 &&
+    parsedDuration <= 720;
   const isTimeRangeValid =
     Number.isFinite(parsedStartMs) &&
     Number.isFinite(parsedEndMs) &&
+    isDurationDraftValid &&
     spanMins >= 1 &&
     spanMins <= 720;
 
@@ -85,7 +92,10 @@ export function EditSessionModal({
     setStartHm(nextStart);
     const sMs = combineIsoAndTime(dateIso, nextStart);
     if (Number.isFinite(sMs)) {
-      const nextEndMs = sMs + Math.max(1, durationMins) * 60_000;
+      const effectiveMins = isDurationDraftValid
+        ? parsedDuration
+        : Math.max(1, Math.min(720, spanMins || 1));
+      const nextEndMs = sMs + effectiveMins * 60_000;
       setEndHm(formatHm(nextEndMs));
     }
   };
@@ -95,16 +105,23 @@ export function EditSessionModal({
     const sMs = combineIsoAndTime(dateIso, startHm);
     const eMs = combineIsoAndTime(dateIso, nextEnd);
     if (Number.isFinite(sMs) && Number.isFinite(eMs) && eMs > sMs) {
-      setDurationMins(Math.round((eMs - sMs) / 60_000));
+      setDurationDraft(String(Math.round((eMs - sMs) / 60_000)));
     }
   };
 
-  const handleDurationChange = (rawMins: number) => {
-    const safeMins = Math.max(1, Math.min(720, rawMins || 1));
-    setDurationMins(safeMins);
-    const sMs = combineIsoAndTime(dateIso, startHm);
-    if (Number.isFinite(sMs)) {
-      setEndHm(formatHm(sMs + safeMins * 60_000));
+  const handleDurationChange = (rawValue: string) => {
+    setDurationDraft(rawValue);
+    const nextMins = Number.parseInt(rawValue, 10);
+    if (
+      rawValue.trim() !== "" &&
+      Number.isFinite(nextMins) &&
+      nextMins >= 1 &&
+      nextMins <= 720
+    ) {
+      const sMs = combineIsoAndTime(dateIso, startHm);
+      if (Number.isFinite(sMs)) {
+        setEndHm(formatHm(sMs + nextMins * 60_000));
+      }
     }
   };
 
@@ -244,10 +261,8 @@ export function EditSessionModal({
                 type="number"
                 min={1}
                 max={720}
-                value={durationMins}
-                onChange={(e) =>
-                  handleDurationChange(Number(e.target.value))
-                }
+                value={durationDraft}
+                onChange={(e) => handleDurationChange(e.target.value)}
                 className="tabular-nums mt-1.5 min-h-[38px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-focus)]"
               />
             </div>

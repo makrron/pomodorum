@@ -337,6 +337,7 @@ pub async fn update_preferences(
 ) -> Result<Preferences, IpcError> {
     let updated = service.update_preferences(prefs).await?;
     platform.set_language(updated.language);
+    crate::platform::apply_window_theme(&app, updated.theme);
     let _ = app.emit("preferences:updated", &updated);
     Ok(updated)
 }
@@ -1323,4 +1324,209 @@ pub async fn install_available_update(app: tauri::AppHandle) -> Result<(), IpcEr
             "Actualización automática solo disponible en Desktop".to_string(),
         ))
     }
+}
+
+fn sanitize_export_filename(raw: &str, ext: &str) -> String {
+    let base = std::path::Path::new(raw.trim())
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("pomodorum-export");
+    let cleaned: String = base
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        .collect();
+    let trimmed = cleaned.trim_matches('.');
+    let clean_ext: String = ext
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if trimmed.is_empty() {
+        if clean_ext.is_empty() {
+            "pomodorum-export.txt".to_string()
+        } else {
+            format!("pomodorum-export.{clean_ext}")
+        }
+    } else if !clean_ext.is_empty()
+        && !trimmed
+            .to_ascii_lowercase()
+            .ends_with(&format!(".{clean_ext}"))
+    {
+        format!("{trimmed}.{clean_ext}")
+    } else {
+        trimmed.to_string()
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn default_export_dir() -> std::path::PathBuf {
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(std::path::PathBuf::from);
+    if let Some(h) = home {
+        for candidate in ["Downloads", "Descargas", "Documents", "Documentos"] {
+            let p = h.join(candidate);
+            if p.is_dir() {
+                return p;
+            }
+        }
+        return h;
+    }
+    std::env::temp_dir()
+}
+
+fn pick_native_save_path(
+    default_filename: &str,
+    extension: &str,
+) -> Result<Option<std::path::PathBuf>, String> {
+    let safe_name = sanitize_export_filename(default_filename, extension);
+
+    #[cfg(target_os = "macos")]
+    {
+        let esc = safe_name.replace('\\', "\\\\").replace('"', "\\\"");
+        let script = format!(
+            "POSIX path of (choose file name with prompt \"Exportar archivo de Pomodorum\" default name \"{esc}\")"
+        );
+        let output = pomodorum_platform::host_command("osascript")
+            .args(["-e", &script])
+            .output()
+            .map_err(|e| format!("no se pudo abrir el diálogo de guardado en macOS: {e}"))?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            if stderr.contains("-128") || stderr.to_ascii_lowercase().contains("cancel") {
+                return Ok(None);
+            }
+            return Err(format!(
+                "error en el diálogo de guardado de macOS: {}",
+                stderr.trim()
+            ));
+        }
+        let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if chosen.is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(std::path::PathBuf::from(chosen)))
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let default_path = default_export_dir().join(&safe_name);
+        let default_str = default_path.to_string_lossy().to_string();
+
+        if let Ok(output) = pomodorum_platform::host_command("zenity")
+            .args([
+                "--file-selection",
+                "--save",
+                "--confirm-overwrite",
+                "--title=Exportar archivo de Pomodorum",
+                &format!("--filename={default_str}"),
+            ])
+            .output()
+        {
+            if output.status.success() {
+                let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                return Ok((!chosen.is_empty()).then(|| std::path::PathBuf::from(chosen)));
+            }
+            if output.status.code() == Some(1) {
+                return Ok(None);
+            }
+        }
+
+        if let Ok(output) = pomodorum_platform::host_command("kdialog")
+            .args(["--getsavefilename", &default_str, &format!("*.{extension}")])
+            .output()
+        {
+            if output.status.success() {
+                let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                return Ok((!chosen.is_empty()).then(|| std::path::PathBuf::from(chosen)));
+            }
+            if output.status.code() == Some(1) {
+                return Ok(None);
+            }
+        }
+
+        Ok(Some(default_path))
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let esc_name = safe_name.replace('\'', "''");
+        let clean_ext: String = extension
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .collect::<String>()
+            .to_ascii_lowercase();
+        let filter = if clean_ext.is_empty() {
+            "All files (*.*)|*.*".to_string()
+        } else {
+            format!(
+                "{} (*.{clean_ext})|*.{clean_ext}|All files (*.*)|*.*",
+                clean_ext.to_ascii_uppercase()
+            )
+        };
+        let script = format!(
+            "Add-Type -AssemblyName System.Windows.Forms; \
+$d = New-Object System.Windows.Forms.SaveFileDialog; \
+$d.FileName = '{esc_name}'; \
+$d.Filter = '{filter}'; \
+$d.OverwritePrompt = $true; \
+if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {{ Write-Output $d.FileName }}"
+        );
+        let output = pomodorum_platform::host_command("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-STA",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &script,
+            ])
+            .output()
+            .map_err(|e| format!("no se pudo abrir el diálogo de guardado en Windows: {e}"))?;
+        if !output.status.success() {
+            return Ok(None);
+        }
+        let chosen = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        Ok((!chosen.is_empty()).then(|| std::path::PathBuf::from(chosen)))
+    }
+
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    {
+        let _ = extension;
+        Ok(Some(default_export_dir().join(safe_name)))
+    }
+}
+
+/// Abre un diálogo nativo de guardado y escribe un archivo de texto (CSV/JSON/PPF) de forma atómica.
+/// Evita que `wry` en macOS cancele descargas Blob de navegador.
+#[tauri::command]
+pub async fn save_text_export(
+    default_filename: String,
+    content: String,
+    extension: String,
+) -> Result<Option<String>, IpcError> {
+    tokio::task::spawn_blocking(move || {
+        let Some(dest_path) = pick_native_save_path(&default_filename, &extension)? else {
+            return Ok(None);
+        };
+        if let Some(parent) = dest_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("no se pudo crear el directorio destino: {e}"))?;
+            }
+        }
+        let tmp_path = dest_path.with_extension(format!("{}.tmp", uuid::Uuid::now_v7()));
+        std::fs::write(&tmp_path, content.as_bytes())
+            .map_err(|e| format!("error escribiendo archivo temporal de exportación: {e}"))?;
+        if let Err(err) = std::fs::rename(&tmp_path, &dest_path) {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(format!("error guardando archivo exportado: {err}"));
+        }
+        Ok(Some(dest_path.to_string_lossy().to_string()))
+    })
+    .await
+    .map_err(|e| IpcError::from(format!("tarea de exportación interrumpida: {e}")))?
+    .map_err(IpcError::from)
 }

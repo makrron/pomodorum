@@ -1,9 +1,8 @@
 //! Registro de herramientas MCP, validación de parámetros y guardrails *human-in-the-loop*.
 
-use std::str::FromStr;
-
-use chrono::{Duration, LocalResult, NaiveDate, NaiveTime, TimeZone, Utc};
-use chrono_tz::Tz;
+use jiff::civil::Date;
+use jiff::tz::{AmbiguousOffset, TimeZone};
+use jiff::Timestamp;
 use pomodorum_app::{
     AppService, CaptureAgendaItemCommand, ExecutePlanImportCommand, ExportPlanCommand,
     PreviewPlanImportCommand, PromoteAgendaToTaskCommand, StartFocusCommand, TimerPhase,
@@ -1005,47 +1004,49 @@ fn resolve_day_window(
 ) -> Result<(String, i64, i64, String), McpError> {
     let (tz_name, tz) = match timezone_opt.map(str::trim).filter(|s| !s.is_empty()) {
         Some(explicit) => {
-            let parsed = Tz::from_str(explicit).map_err(|_| {
+            let parsed = TimeZone::get(explicit).map_err(|_| {
                 McpError::InvalidParams(format!("zona horaria IANA desconocida: '{explicit}'"))
             })?;
             (explicit.to_string(), parsed)
         }
         None => {
-            let detected = iana_time_zone::get_timezone().unwrap_or_else(|_| "UTC".to_string());
-            match Tz::from_str(&detected) {
-                Ok(parsed) => (detected, parsed),
-                Err(_) => ("UTC".to_string(), chrono_tz::UTC),
+            let sys = TimeZone::system();
+            match sys.iana_name() {
+                Some(name) => (name.to_string(), sys),
+                None => ("UTC".to_string(), TimeZone::UTC),
             }
         }
     };
 
-    let date = match date_opt.map(str::trim).filter(|s| !s.is_empty()) {
-        Some(raw) => NaiveDate::parse_from_str(raw, "%Y-%m-%d").map_err(|_| {
+    let date: Date = match date_opt.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(raw) => raw.parse::<Date>().map_err(|_| {
             McpError::InvalidParams(format!(
                 "fecha inválida '{raw}', formato esperado YYYY-MM-DD"
             ))
         })?,
-        None => Utc::now().with_timezone(&tz).date_naive(),
+        None => Timestamp::now().to_zoned_datetime(tz.clone()).date(),
     };
 
-    let next_day = date + Duration::days(1);
-    let start_ms = local_midnight_ms(tz, date)?;
-    let end_ms = local_midnight_ms(tz, next_day)?;
-    Ok((
-        date.format("%Y-%m-%d").to_string(),
-        start_ms,
-        end_ms,
-        tz_name.to_string(),
-    ))
+    let next_day = date
+        .tomorrow()
+        .map_err(|_| McpError::InvalidParams(format!("fecha fuera de rango: {date}")))?;
+    let start_ms = local_midnight_ms(&tz, date)?;
+    let end_ms = local_midnight_ms(&tz, next_day)?;
+    Ok((date.to_string(), start_ms, end_ms, tz_name))
 }
 
-fn local_midnight_ms(tz: Tz, date: NaiveDate) -> Result<i64, McpError> {
-    let midnight = date.and_time(NaiveTime::MIN);
-    match tz.from_local_datetime(&midnight) {
-        LocalResult::Single(dt) => Ok(dt.timestamp_millis()),
-        LocalResult::Ambiguous(earliest, _) => Ok(earliest.timestamp_millis()),
-        LocalResult::None => Err(McpError::InvalidParams(format!(
+fn local_midnight_ms(tz: &TimeZone, date: Date) -> Result<i64, McpError> {
+    let midnight = date.at(0, 0, 0, 0);
+    let amb = tz.to_ambiguous_timestamp(midnight);
+    if matches!(amb.offset(), AmbiguousOffset::Gap { .. }) {
+        return Err(McpError::InvalidParams(format!(
             "medianoche inexistente por transición DST en {date}"
-        ))),
+        )));
     }
+    let ts = amb.earlier().map_err(|_| {
+        McpError::InvalidParams(format!(
+            "medianoche inexistente por transición DST en {date}"
+        ))
+    })?;
+    Ok(ts.as_millisecond())
 }

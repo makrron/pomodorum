@@ -742,6 +742,8 @@ pub struct PlatformCapabilities {
     pub idle_detection: bool,
     #[serde(default)]
     pub prefer_native_audio: bool,
+    #[serde(default)]
+    pub url_scheme: bool,
 }
 
 /// Decisión del usuario al regresar de un período de inactividad durante `Focusing`.

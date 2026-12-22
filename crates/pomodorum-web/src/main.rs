@@ -21,6 +21,7 @@ async fn main() -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
+    pomodorum_storage::harden_private_dir(&config.data_dir);
 
     let db_path = config.data_dir.join("pomodorum.db");
     let storage = match SqliteStorage::connect_file(&db_path).await {

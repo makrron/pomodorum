@@ -8,7 +8,7 @@ on:
 
 jobs:
   rust-workspace:
-    name: Rust Format, Clippy & Tests
+    name: Rust Format, Clippy, Tests & Security
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -42,8 +42,19 @@ jobs:
       - name: Run Workspace Tests
         run: cargo test --workspace
 
+      - name: Install Rust security tools (cargo-deny, cargo-audit)
+        run: bash scripts/install-qa-tools.sh cargo-deny cargo-audit
+
+      - name: Check dependencies, licenses & advisories (cargo-deny)
+        run: cargo deny check
+
+      - name: Audit Cargo lockfiles (cargo-audit)
+        run: |
+          cargo audit --file Cargo.lock
+          cargo audit --file apps/pomodorum-client/src-tauri/Cargo.lock
+
   frontend-client:
-    name: Frontend Typecheck, Tests & Build
+    name: Frontend Lint, Deadcode, Duplication, Coverage & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -60,14 +71,78 @@ jobs:
         working-directory: apps/pomodorum-client
         run: npm ci
 
+      - name: Forbid native select elements
+        working-directory: apps/pomodorum-client
+        run: |
+          if grep -rn "<select" src/; then
+            echo "Native <select> elements are forbidden; use SessionSelect." >&2
+            exit 1
+          fi
+
+      - name: Lint TS/React & WebExtension (Biome)
+        working-directory: apps/pomodorum-client
+        run: npm run lint -- --diagnostic-level=error
+
+      - name: Detect dead code & unused exports (Knip)
+        working-directory: apps/pomodorum-client
+        run: npm run deadcode
+
+      - name: Detect code duplication (jscpd)
+        working-directory: apps/pomodorum-client
+        run: npm run duplication -- --silent
+
+      - name: Audit runtime JS dependencies (npm audit)
+        working-directory: apps/pomodorum-client
+        run: npm run audit:prod
+
       - name: TypeScript check
         working-directory: apps/pomodorum-client
         run: npx tsc -b --noEmit
 
-      - name: Frontend tests
+      - name: Frontend tests & V8 coverage
         working-directory: apps/pomodorum-client
-        run: npm test -- --run
+        run: npm run test:coverage
 
       - name: Frontend production build
         working-directory: apps/pomodorum-client
         run: npm run build
+
+      - name: Install Playwright Chromium for E2E smoke test
+        working-directory: apps/pomodorum-client
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E smoke test
+        working-directory: apps/pomodorum-client
+        run: npm run test:e2e
+
+      - name: Validate WebExtension JS syntax
+        run: |
+          node --check apps/pomodorum-extension/background.js
+          node --check apps/pomodorum-extension/popup.js
+          node --check apps/pomodorum-extension/shield.js
+          node --check apps/pomodorum-extension/matcher.js
+
+  security-sast:
+    name: Secrets & Multi-Language SAST (Gitleaks + Opengrep)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install security inspectors (gitleaks, opengrep)
+        run: |
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          bash scripts/install-qa-tools.sh gitleaks opengrep
+
+      - name: Scan secrets (Gitleaks)
+        run: gitleaks dir . --config .gitleaks.toml --redact
+
+      - name: Run multi-language SAST (Opengrep)
+        run: |
+          opengrep scan --config .semgrep.yml --error \
+            --exclude target \
+            --exclude node_modules \
+            --exclude dist \
+            --exclude coverage \
+            --exclude .qa-reports \
+            .

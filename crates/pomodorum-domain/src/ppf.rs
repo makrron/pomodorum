@@ -871,8 +871,15 @@ Reglas del formato:\n\
 - \"schema\": debe ser exactamente \"pomodorum.plan/v1\".\n\
 - \"meta.anchor_date\": fecha YYYY-MM-DD (hoy es {today_iso}) y \"meta.timezone\": \"{timezone}\".\n\
 - \"categories[]\": name, color_hex (#RRGGBB), default_duration_mins (1..180).\n\
-- \"tasks[]\": external_key único en el plan, title, description, category, priority (low|medium|high), estimated_mins (>0) o estimated_sessions (>0), due_relative ({{day_offset, time HH:MM}}) o due_at (ISO 8601), pinned (bool), recurrence (\"none\"|\"daily\"|\"weekdays\" o {{\"kind\":\"weekly\",\"days\":[1..7]}}), destination (\"todo\"|\"agenda_inbox\").\n\
-- \"events[]\": external_key único, title, category, relative ({{day_offset, start_time HH:MM, duration_mins}}) o starts_at/ends_at ISO 8601, all_day (bool), reminders_mins ([15, 5]), linked_task_key (opcional, referencia un external_key de tasks[]), target (\"agenda\").\n\n\
+- \"tasks[]\": external_key único en el plan, title, description, category, \
+priority (low|medium|high), estimated_mins (>0) o estimated_sessions (>0), \
+due_relative ({{day_offset, time HH:MM}}) o due_at (ISO 8601), pinned (bool), \
+recurrence (\"none\"|\"daily\"|\"weekdays\" o {{\"kind\":\"weekly\",\"days\":[1..7]}}), \
+destination (\"todo\"|\"agenda_inbox\").\n\
+- \"events[]\": external_key único, title, category, \
+relative ({{day_offset, start_time HH:MM, duration_mins}}) o starts_at/ends_at ISO 8601, \
+all_day (bool), reminders_mins ([15, 5]), \
+linked_task_key (opcional, referencia un external_key de tasks[]), target (\"agenda\").\n\n\
 Ejemplo válido de referencia:\n\
 ```json\n{pretty_example}\n```\n\n\
 Mi objetivo / plan que quiero estructurar es:\n[ESCRIBE AQUÍ TUS OBJETIVOS, TAREAS Y HORARIOS]"
@@ -884,8 +891,15 @@ Format rules:\n\
 - \"schema\": must be exactly \"pomodorum.plan/v1\".\n\
 - \"meta.anchor_date\": YYYY-MM-DD date (today is {today_iso}) and \"meta.timezone\": \"{timezone}\".\n\
 - \"categories[]\": name, color_hex (#RRGGBB), default_duration_mins (1..180).\n\
-- \"tasks[]\": unique external_key within the plan, title, description, category, priority (low|medium|high), estimated_mins (>0) or estimated_sessions (>0), due_relative ({{day_offset, time HH:MM}}) or due_at (ISO 8601), pinned (bool), recurrence (\"none\"|\"daily\"|\"weekdays\" or {{\"kind\":\"weekly\",\"days\":[1..7]}}), destination (\"todo\"|\"agenda_inbox\").\n\
-- \"events[]\": unique external_key, title, category, relative ({{day_offset, start_time HH:MM, duration_mins}}) or ISO 8601 starts_at/ends_at, all_day (bool), reminders_mins ([15, 5]), linked_task_key (optional, references a tasks[] external_key), target (\"agenda\").\n\n\
+- \"tasks[]\": unique external_key within the plan, title, description, category, \
+priority (low|medium|high), estimated_mins (>0) or estimated_sessions (>0), \
+due_relative ({{day_offset, time HH:MM}}) or due_at (ISO 8601), pinned (bool), \
+recurrence (\"none\"|\"daily\"|\"weekdays\" or {{\"kind\":\"weekly\",\"days\":[1..7]}}), \
+destination (\"todo\"|\"agenda_inbox\").\n\
+- \"events[]\": unique external_key, title, category, \
+relative ({{day_offset, start_time HH:MM, duration_mins}}) or ISO 8601 starts_at/ends_at, \
+all_day (bool), reminders_mins ([15, 5]), \
+linked_task_key (optional, references a tasks[] external_key), target (\"agenda\").\n\n\
 Valid reference example:\n\
 ```json\n{pretty_example}\n```\n\n\
 My goals, tasks, and schedule to structure:\n[WRITE YOUR GOALS, TASKS, AND SCHEDULE HERE]"

@@ -132,6 +132,12 @@ describe("CommandPaletteModal & IdleDetectedBanner (Phase 7C)", () => {
     expect(captureSpy).not.toHaveBeenCalled();
   });
 
+  it("closes via accessible backdrop button", () => {
+    render(<CommandPaletteModal />);
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(usePomodorumStore.getState().commandPaletteOpen).toBe(false);
+  });
+
   it("renders IdleDetectedBanner and dispatches all three idle resolutions", async () => {
     const resolveSpy = vi.fn().mockResolvedValue(undefined);
     usePomodorumStore.setState({

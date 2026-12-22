@@ -8,8 +8,7 @@ repository.workspace = true
 description = "Conectores de calendario ICS/Webcal y CalDAV bidireccional para Pomodorum."
 
 [dependencies]
-chrono.workspace = true
-chrono-tz.workspace = true
+jiff.workspace = true
 pomodorum-domain.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true

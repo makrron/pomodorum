@@ -38,7 +38,10 @@ import { exportSessionsAsCsv, exportSessionsAsJson } from "../lib/export";
 import { useI18n } from "../lib/i18n";
 import type { FocusRating, SessionHistoryItem } from "../lib/types";
 import { useDismiss } from "../lib/useDismiss";
-import { usePomodorumStore } from "../store/usePomodorumStore";
+import {
+  startOfTodayLocalMs,
+  usePomodorumStore,
+} from "../store/usePomodorumStore";
 import { EditSessionModal } from "./EditSessionModal";
 import { FocusRatingIcon } from "./FocusRatingIcon";
 import { ManualSessionModal } from "./ManualSessionModal";
@@ -109,6 +112,10 @@ export function AnalyticsView() {
   const [taskFilter, setTaskFilter] = useState<string>("all");
   const [filterOpen, setFilterOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportNotice, setExportNotice] = useState<{
+    kind: "ok" | "err";
+    text: string;
+  } | null>(null);
   const [editingItem, setEditingItem] = useState<SessionHistoryItem | null>(
     null,
   );
@@ -117,6 +124,29 @@ export function AnalyticsView() {
 
   const exportRef = useRef<HTMLDivElement | null>(null);
   const filterRef = useRef<HTMLDivElement | null>(null);
+
+  const runExport = async (kind: "csv" | "json") => {
+    setExportOpen(false);
+    setExportNotice(null);
+    try {
+      const saved =
+        kind === "csv"
+          ? await exportSessionsAsCsv(exportTargetSessions)
+          : await exportSessionsAsJson(exportTargetSessions);
+      if (saved) {
+        setExportNotice({
+          kind: "ok",
+          text: t("analytics.exportSaved", { path: saved }),
+        });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setExportNotice({
+        kind: "err",
+        text: t("analytics.exportError", { error: msg }),
+      });
+    }
+  };
 
   useDismiss(exportOpen, () => setExportOpen(false), exportRef);
   useDismiss(filterOpen, () => setFilterOpen(false), filterRef);
@@ -374,15 +404,27 @@ export function AnalyticsView() {
           </div>
         )}
 
-        {/* Menú de exportación */}
-        <div ref={exportRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setExportOpen((v) => !v)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
-          >
-            <Download className="h-3.5 w-3.5" />
-            {t("analytics.export")}
+        {/* Acciones: Añadir sesión manual + Menú de exportación */}
+        <div className="flex items-center gap-2">
+          {viewTab === "overview" && (
+            <button
+              type="button"
+              onClick={() => setManualOpen(true)}
+              aria-label={t("calendar.addManual")}
+              title={t("calendar.addManual")}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-focus)] text-white shadow-xs transition hover:brightness-110"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          )}
+          <div ref={exportRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setExportOpen((v) => !v)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              {t("analytics.export")}
           </button>
           {exportOpen && (
             <div className="absolute right-0 z-30 mt-1.5 w-48 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-xl">
@@ -395,28 +437,43 @@ export function AnalyticsView() {
               )}
               <button
                 type="button"
-                onClick={() => {
-                  exportSessionsAsCsv(exportTargetSessions);
-                  setExportOpen(false);
-                }}
+                onClick={() => void runExport("csv")}
                 className="w-full rounded-lg px-3 py-1.5 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
               >
                 {t("analytics.exportCsv")}
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  exportSessionsAsJson(exportTargetSessions);
-                  setExportOpen(false);
-                }}
+                onClick={() => void runExport("json")}
                 className="w-full rounded-lg px-3 py-1.5 text-left text-xs text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
               >
                 {t("analytics.exportJson")}
               </button>
             </div>
           )}
+          </div>
         </div>
       </div>
+
+      {exportNotice && (
+        <div
+          role="status"
+          className={`mx-6 mt-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+            exportNotice.kind === "ok"
+              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+              : "border-red-500/40 bg-red-500/10 text-red-300"
+          }`}
+        >
+          <span className="truncate">{exportNotice.text}</span>
+          <button
+            type="button"
+            onClick={() => setExportNotice(null)}
+            className="shrink-0 font-semibold underline"
+          >
+            {t("common.close")}
+          </button>
+        </div>
+      )}
 
       {viewTab === "log" ? (
         <SessionLogView
@@ -638,6 +695,7 @@ export function AnalyticsView() {
                         const isBarSelected =
                           canSelectDay && selectedDayBarKey === barDayKey;
                         return (
+                          // biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is "button" whenever aria-label is set
                           <div
                             key={bar.key}
                             role={canSelectDay ? "button" : undefined}
@@ -1209,16 +1267,6 @@ export function AnalyticsView() {
               </div>
             </div>
           </div>
-
-          {/* Botón flotante + sesión manual */}
-          <button
-            type="button"
-            onClick={() => setManualOpen(true)}
-            aria-label={t("calendar.addManual")}
-            className="absolute right-6 bottom-6 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-[var(--accent-focus)] text-white shadow-lg transition hover:scale-105"
-          >
-            <Plus className="h-5 w-5" />
-          </button>
         </>
       )}
 
@@ -1231,7 +1279,7 @@ export function AnalyticsView() {
 
       {manualOpen && (
         <ManualSessionModal
-          dayStartMs={periodWindow.startMs}
+          dayStartMs={startOfTodayLocalMs()}
           onClose={() => setManualOpen(false)}
         />
       )}

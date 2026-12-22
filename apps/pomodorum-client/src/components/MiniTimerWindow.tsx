@@ -50,7 +50,9 @@ export function MiniTimerWindow({
   const titleLabel = isIdle
     ? t("focus.defaultTitle")
     : isBreak
-      ? t("focus.breakLabel")
+      ? snapshot.active_break_kind === "long"
+        ? t("focus.longBreak")
+        : t("focus.shortBreak")
       : snapshot.intention || t("focus.defaultTitle");
 
   const handlePrimary = () => {

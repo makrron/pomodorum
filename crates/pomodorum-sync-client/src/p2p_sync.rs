@@ -5,11 +5,11 @@
 //! un intercambio bidireccional de `SyncEnvelope` en un único viaje de red.
 
 use std::collections::HashMap;
-use std::net::UdpSocket;
+use std::net::{IpAddr, SocketAddr, UdpSocket};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use axum::extract::State;
+use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -133,6 +133,33 @@ fn build_envelope(
     }
 }
 
+/// Metadatos opcionales del emisor para habilitar emparejamiento P2P recíproco automático.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct P2pReplyMetadata {
+    pub host: Option<String>,
+    pub port: u16,
+    pub auth_token: String,
+}
+
+fn format_reciprocal_address(
+    remote_ip: IpAddr,
+    advertised_host: Option<&str>,
+    port: u16,
+) -> String {
+    let canonical = remote_ip.to_canonical();
+    if !canonical.is_unspecified() {
+        return match canonical {
+            IpAddr::V4(v4) => format!("{v4}:{port}"),
+            IpAddr::V6(v6) => format!("[{v6}]:{port}"),
+        };
+    }
+    let host = advertised_host
+        .map(str::trim)
+        .filter(|h| !h.is_empty())
+        .unwrap_or("127.0.0.1");
+    format!("{host}:{port}")
+}
+
 /// Handle activo del servidor P2P local y anuncio mDNS opcional.
 pub struct P2pListenerHandle {
     pub bound_port: u16,
@@ -197,7 +224,11 @@ pub async fn start_p2p_listener(
 
     let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
     tokio::spawn(async move {
-        let server = axum::serve(listener, router).with_graceful_shutdown(async {
+        let server = axum::serve(
+            listener,
+            router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(async {
             let _ = shutdown_rx.await;
         });
         if let Err(err) = server.await {
@@ -274,6 +305,7 @@ async fn p2p_ping_handler(
 
 async fn p2p_exchange_handler(
     State(state): State<P2pServerState>,
+    ConnectInfo(remote_addr): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(req): Json<P2pExchangeRequest>,
 ) -> Result<Json<P2pExchangeResponse>, (StatusCode, Json<ErrorBody>)> {
@@ -293,6 +325,50 @@ async fn p2p_exchange_handler(
         .load_or_init_sync_config(now)
         .await
         .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    // Registro recíproco automático: si el par autenticado anuncia su puerto y token,
+    // lo guardamos en `sync_paired_peers` para que este equipo también pueda iniciar sync.
+    let mut reciprocal_updated = false;
+    if req.sender_device_id != cfg.device_id {
+        if let (Some(reply_port), Some(reply_token)) = (
+            req.sender_reply_port.filter(|&p| p > 0),
+            req.sender_auth_token
+                .as_deref()
+                .map(str::trim)
+                .filter(|t| !t.is_empty()),
+        ) {
+            let address = format_reciprocal_address(
+                remote_addr.ip(),
+                req.sender_reply_host.as_deref(),
+                reply_port,
+            );
+            let peer_name = if req.sender_device_name.trim().is_empty() {
+                "Pomodorum Peer".to_string()
+            } else {
+                req.sender_device_name.trim().to_string()
+            };
+            if state
+                .secrets
+                .set_secret(
+                    &crate::p2p_peer_token_key(req.sender_device_id),
+                    reply_token,
+                )
+                .is_ok()
+            {
+                let record = PairedPeerRecord {
+                    peer_id: req.sender_device_id,
+                    name: peer_name,
+                    address,
+                    last_seen_ms: Some(now),
+                    created_at_ms: now,
+                    updated_at_ms: now,
+                };
+                if state.storage.upsert_paired_peer(&record).await.is_ok() {
+                    reciprocal_updated = true;
+                }
+            }
+        }
+    }
     let passphrase = state
         .secrets
         .get_secret(SECRET_E2EE_PASSPHRASE)
@@ -335,7 +411,7 @@ async fn p2p_exchange_handler(
         Some(env)
     };
 
-    if applied_ops > 0 {
+    if applied_ops > 0 || reciprocal_updated {
         (state.on_remote_applied)();
     }
 
@@ -421,6 +497,7 @@ impl P2pSyncTransport {
         peer: &PairedPeerRecord,
         peer_token: &str,
         passphrase: Option<&str>,
+        reply_meta: Option<&P2pReplyMetadata>,
         now_ms: i64,
     ) -> Result<SyncRunReport, DomainError> {
         let cfg = storage.load_or_init_sync_config(now_ms).await?;
@@ -479,6 +556,9 @@ impl P2pSyncTransport {
             sender_device_id: cfg.device_id,
             sender_device_name: cfg.device_name.clone(),
             envelope: outgoing_envelope,
+            sender_reply_host: reply_meta.and_then(|m| m.host.clone()),
+            sender_reply_port: reply_meta.map(|m| m.port),
+            sender_auth_token: reply_meta.map(|m| m.auth_token.clone()),
         };
         let body = serde_json::to_vec(&req).map_err(sync_err)?;
         let resp = client

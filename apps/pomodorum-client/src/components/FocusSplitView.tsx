@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calendar,
   CheckSquare,
@@ -77,7 +77,14 @@ export function FocusSplitView() {
   const [editDraft, setEditDraft] = useState("");
   const catMenuRef = useRef<HTMLDivElement | null>(null);
   const stopMenuRef = useRef<HTMLDivElement | null>(null);
+  const editInputRef = useRef<HTMLInputElement | null>(null);
   const { t } = useI18n();
+
+  useEffect(() => {
+    if (editingActive) {
+      editInputRef.current?.focus();
+    }
+  }, [editingActive]);
 
   useDismiss(catMenuOpen, () => setCatMenuOpen(false), catMenuRef);
   useDismiss(stopMenuOpen, () => setStopMenuOpen(false), stopMenuRef);
@@ -192,6 +199,7 @@ export function FocusSplitView() {
         <div className="flex w-full max-w-md flex-col items-center">
           {/* Puntos de meta diaria */}
           <div
+            role="img"
             className="mb-3 flex items-center gap-1.5"
             aria-label={t("focus.dailyGoalAria", {
               completed: completedDots,
@@ -254,7 +262,9 @@ export function FocusSplitView() {
                 : t("focus.promptIdleFocus")
               : isBreak || isBreakOverflow
                 ? t("focus.promptBreak")
-                : t("focus.promptActive")}
+                : isPaused
+                  ? t("focus.promptPaused")
+                  : t("focus.promptActive")}
           </p>
 
           {/* Selector de categoría pill */}
@@ -447,8 +457,8 @@ export function FocusSplitView() {
                     className="flex w-full max-w-xs gap-2"
                   >
                     <input
+                      ref={editInputRef}
                       type="text"
-                      autoFocus
                       value={editDraft}
                       onChange={(e) => setEditDraft(e.target.value)}
                       className="min-h-[34px] flex-1 rounded-lg border border-white/30 bg-black/25 px-3 text-center text-sm text-white focus:outline-none"
@@ -469,7 +479,11 @@ export function FocusSplitView() {
                           : "text-[var(--text-primary)]"
                       }`}
                     >
-                      {snapshot.intention || t("focus.defaultTitle")}
+                      {isBreak || isBreakOverflow
+                        ? snapshot.active_break_kind === "long"
+                          ? t("focus.longBreak")
+                          : t("focus.shortBreak")
+                        : snapshot.intention || t("focus.defaultTitle")}
                     </h1>
                     {!isBreak && !isBreakOverflow && linkedTask && (
                       <div className="mt-1.5 flex items-center justify-center">

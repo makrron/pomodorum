@@ -1,4 +1,11 @@
 import { sessionAudio } from "./audio";
+import { trimTrailingChar } from "./stringUtils";
+
+function randomHex(byteLen: number): string {
+  const bytes = new Uint8Array(byteLen);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
 import type {
   AgendaEvent,
   AppUpdateInfo,
@@ -760,7 +767,8 @@ export class BrowserPreviewBridge {
         notes: initialNotes,
         remaining_ms: bMs,
         overtime_ms: 0,
-        planned_duration_ms: bMs,
+        planned_duration_ms: this.pendingFocusMs,
+        breathing_duration_ms: bMs,
         started_at_utc_ms: null,
         formatted_remaining: formatMmSs(bMs),
       };
@@ -1193,7 +1201,7 @@ export class BrowserPreviewBridge {
     const now = Date.now();
     const dup: Session = {
       ...prev,
-      id: `ses-${now}-${Math.random().toString(36).slice(2, 7)}`,
+      id: `ses-${now}-${randomHex(4)}`,
       planned_duration_ms: durMs,
       actual_duration_ms: durMs,
       paused_duration_ms: 0,
@@ -1250,7 +1258,7 @@ export class BrowserPreviewBridge {
     };
     const second: Session = {
       ...prev,
-      id: `ses-${now}-${Math.random().toString(36).slice(2, 7)}`,
+      id: `ses-${now}-${randomHex(4)}`,
       planned_duration_ms: secondActual,
       actual_duration_ms: secondActual,
       paused_duration_ms: Math.max(0, secondSpan - secondActual),
@@ -1617,7 +1625,9 @@ export class BrowserPreviewBridge {
   async updatePreferences(prefs: Preferences): Promise<Preferences> {
     this.preferences = { ...prefs, updated_at_ms: Date.now() };
     this.persist();
-    this.prefListeners.forEach((cb) => cb({ ...this.preferences }));
+    this.prefListeners.forEach((cb) => {
+      cb({ ...this.preferences });
+    });
     return { ...this.preferences };
   }
 
@@ -1832,6 +1842,7 @@ export class BrowserPreviewBridge {
       system_calendar_write: false,
       idle_detection: false,
       prefer_native_audio: false,
+      url_scheme: false,
     };
   }
 
@@ -1968,9 +1979,13 @@ export class BrowserPreviewBridge {
       "Notification" in window &&
       window.Notification.permission === "granted"
     ) {
-      new window.Notification("Pomodorum", {
+      const notification = new window.Notification("Pomodorum", {
         body: "Notificaciones nativas activas y listas para tus sesiones.",
       });
+      notification.onclick = () => {
+        window.focus();
+        notification.close();
+      };
     }
   }
 
@@ -2343,7 +2358,7 @@ export class BrowserPreviewBridge {
   }
 
   async rotateExtensionBridgeToken(): Promise<ExtensionBridgeStatus> {
-    const suffix = Math.random().toString(16).slice(2).padEnd(16, "0");
+    const suffix = randomHex(8);
     this.previewExtensionToken = `preview-ext-token-${Date.now().toString(16)}-${suffix}`;
     return this.getExtensionBridgeStatus();
   }
@@ -3489,7 +3504,7 @@ export class BrowserPreviewBridge {
     }
 
     const dayBudgets: PpfDayBudgetPreview[] = Array.from(affectedDates)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .map((date) => {
         const dayStart = combineIsoAndHmLocal(date, "00:00");
         const dayEnd = dayStart + DAY_MS;
@@ -4166,10 +4181,10 @@ export class BrowserPreviewBridge {
       auth_token: "preview-token",
       e2ee_enabled: this.syncStatusState.e2ee_enabled,
     });
-    const b64 = btoa(json)
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "");
+    const b64 = trimTrailingChar(
+      btoa(json).replace(/\+/g, "-").replace(/\//g, "_"),
+      "=",
+    );
     return {
       uri: `pomodorum-pair://v1/${b64}`,
       host,

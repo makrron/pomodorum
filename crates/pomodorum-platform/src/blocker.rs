@@ -70,6 +70,20 @@ fn is_linux_app_running(app_name: &str) -> bool {
     crate::app_discovery::running_linux_process_names().contains(&target)
 }
 
+/// Detecta si un patrón corresponde a un Bundle Identifier de macOS (ej. `com.tinyspeck.slackmacgap`).
+pub fn is_macos_bundle_id(pattern: &str) -> bool {
+    let trimmed = pattern.trim();
+    if trimmed.is_empty()
+        || trimmed.contains(' ')
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+    {
+        return false;
+    }
+    let parts: Vec<&str> = trimmed.split('.').collect();
+    parts.len() >= 3 && parts.iter().all(|p| !p.is_empty())
+}
+
 fn enforce_app_rule(pattern: &str) -> bool {
     if is_protected_app(pattern) {
         return false;
@@ -107,6 +121,33 @@ fn enforce_app_rule(pattern: &str) -> bool {
 
     #[cfg(target_os = "macos")]
     {
+        let esc = app_name.replace('\\', "\\\\").replace('"', "\\\"");
+        if is_macos_bundle_id(app_name) {
+            let check_script = format!("application id \"{esc}\" is running");
+            let is_running = crate::host_command("osascript")
+                .args(["-e", &check_script])
+                .stdin(Stdio::null())
+                .stderr(Stdio::null())
+                .output()
+                .is_ok_and(|o| {
+                    o.status.success()
+                        && String::from_utf8_lossy(&o.stdout)
+                            .trim()
+                            .eq_ignore_ascii_case("true")
+                });
+            if !is_running {
+                return false;
+            }
+            let quit_script = format!("tell application id \"{esc}\" to quit");
+            return crate::host_command("osascript")
+                .args(["-e", &quit_script])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success());
+        }
+
         let running = crate::host_command("pgrep")
             .args(["-ix", app_name])
             .stdin(Stdio::null())
@@ -117,10 +158,19 @@ fn enforce_app_rule(pattern: &str) -> bool {
         if !running {
             return false;
         }
-        let esc = app_name.replace('\\', "\\\\").replace('"', "\\\"");
         let script = format!("tell application \"{esc}\" to quit");
-        crate::host_command("osascript")
+        let quit_ok = crate::host_command("osascript")
             .args(["-e", &script])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+        if quit_ok {
+            return true;
+        }
+        crate::host_command("pkill")
+            .args(["-TERM", "-i", "-x", app_name])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -420,5 +470,15 @@ mod tests {
 
         let st = blocker.status(true, true);
         assert_eq!(st.blocked_websites_count, 4);
+    }
+
+    #[test]
+    fn recognizes_macos_bundle_ids_vs_process_names() {
+        assert!(is_macos_bundle_id("com.tinyspeck.slackmacgap"));
+        assert!(is_macos_bundle_id("org.mozilla.firefox"));
+        assert!(!is_macos_bundle_id("Slack"));
+        assert!(!is_macos_bundle_id("Google Chrome"));
+        assert!(!is_macos_bundle_id("discord.exe"));
+        assert!(!is_macos_bundle_id("/Applications/Slack.app"));
     }
 }

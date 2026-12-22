@@ -1305,7 +1305,7 @@ async fn detects_and_resolves_idle_and_manages_sqlite_backups() {
     let err = app.restore_backup(&manual.path).await.unwrap_err();
     assert!(matches!(
         err,
-        AppError::Domain(DomainError::CannotEditActiveSession)
+        AppError::Domain(DomainError::CannotRestoreBackupDuringActiveSession)
     ));
 
     // Resolver idle descontando como pausa (+6 min a remaining_ms)
@@ -1670,4 +1670,171 @@ async fn app_categories(storage: &SqliteStorage) -> Vec<pomodorum_domain::Catego
     pomodorum_domain::CategoryRepository::list_active(storage)
         .await
         .unwrap()
+}
+
+#[tokio::test]
+async fn daily_backup_loop_creates_new_backup_after_midnight_rollover() {
+    let temp = tempfile::tempdir().unwrap();
+    let db_path = temp.path().join("pomodorum-loop.db");
+    let backup_dir = temp.path().join("backups");
+    let storage = Arc::new(SqliteStorage::connect_file(&db_path).await.unwrap());
+    // 2026-12-22 12:00:00 UTC
+    let clock = Arc::new(FakeClock::new(0, 1_797_940_800_000));
+    let app = Arc::new(
+        AppService::new(
+            clock.clone(),
+            Arc::new(UuidV7Generator),
+            storage.clone(),
+            storage.clone(),
+            storage.clone(),
+            storage.clone(),
+            storage.clone(),
+            Arc::new(pomodorum_platform::NoopPlatform),
+        )
+        .with_backups(storage.clone(), backup_dir.to_string_lossy().to_string()),
+    );
+
+    let handle = pomodorum_app::spawn_daily_backup_loop_with_interval(
+        Arc::clone(&app),
+        std::time::Duration::from_millis(15),
+    );
+
+    let mut day1_count = 0;
+    for _ in 0..200 {
+        day1_count = app.list_backups().await.unwrap().len();
+        if day1_count >= 1 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    assert_eq!(day1_count, 1);
+
+    // Advance 24 hours across midnight
+    clock.advance(24 * 60 * 60 * 1_000);
+    let mut day2_count = 0;
+    for _ in 0..200 {
+        day2_count = app.list_backups().await.unwrap().len();
+        if day2_count >= 2 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+    }
+    handle.abort();
+    assert_eq!(day2_count, 2);
+}
+
+#[tokio::test]
+async fn session_events_have_no_duplicates_and_record_signed_duration_deltas() {
+    let storage = Arc::new(SqliteStorage::connect_in_memory().await.unwrap());
+    storage
+        .seed_default_categories_if_empty(1_000)
+        .await
+        .unwrap();
+    let clock = Arc::new(FakeClock::new(0, 1_765_789_200_000));
+    let app = AppService::new(
+        clock.clone(),
+        Arc::new(UuidV7Generator),
+        storage.clone(),
+        storage.clone(),
+        storage.clone(),
+        storage.clone(),
+        storage.clone(),
+        Arc::new(pomodorum_platform::NoopPlatform),
+    );
+
+    // 1. Sesión completada con +5 min y -5 min
+    let snap = app
+        .start_focus(StartFocusCommand {
+            category_id: None,
+            task_id: None,
+            intention: "Event integrity".into(),
+            notes: String::new(),
+            duration_mins_override: Some(25),
+            skip_breathing: true,
+        })
+        .await
+        .unwrap();
+    let completed_session_id = snap.session_id.unwrap();
+    let completed_id = completed_session_id.0.to_string();
+
+    app.adjust_duration(5).await.unwrap();
+    app.adjust_duration(-5).await.unwrap();
+    clock.advance(60_000);
+    app.complete_early().await.unwrap();
+    app.save_reflection(SaveReflectionCommand {
+        session_id: completed_session_id,
+        focus_score: Some(5),
+        mood: Some(Mood::Focused),
+        rating: Some(FocusRating::Focused),
+        notes: String::new(),
+        start_break: false,
+        complete_task: false,
+    })
+    .await
+    .unwrap();
+
+    // 2. Sesión abandonada
+    let snap2 = app
+        .start_focus(StartFocusCommand {
+            category_id: None,
+            task_id: None,
+            intention: "Abandoned integrity".into(),
+            notes: String::new(),
+            duration_mins_override: Some(25),
+            skip_breathing: true,
+        })
+        .await
+        .unwrap();
+    let abandoned_id = snap2.session_id.unwrap().0.to_string();
+    clock.advance(60_000);
+    app.abandon().await.unwrap();
+
+    let ops = storage
+        .export_full_snapshot_operations(uuid::Uuid::nil())
+        .await
+        .unwrap();
+    let session_events: Vec<serde_json::Value> = ops
+        .iter()
+        .filter(|op| op.entity_type.as_str() == "session_event")
+        .filter_map(|op| serde_json::from_str::<serde_json::Value>(&op.payload_json).ok())
+        .collect();
+
+    let completed_events: Vec<_> = session_events
+        .iter()
+        .filter(|v| v["session_id"] == completed_id && v["kind"] == "session_completed")
+        .collect();
+    assert_eq!(completed_events.len(), 1);
+
+    let abandoned_events: Vec<_> = session_events
+        .iter()
+        .filter(|v| v["session_id"] == abandoned_id && v["kind"] == "session_abandoned")
+        .collect();
+    assert_eq!(abandoned_events.len(), 1);
+
+    let extended_deltas: Vec<i64> = session_events
+        .iter()
+        .filter(|v| v["session_id"] == completed_id && v["kind"] == "session_extended")
+        .map(|v| {
+            let payload_str = v["payload_json"].as_str().unwrap();
+            let ev: pomodorum_domain::DomainEvent = serde_json::from_str(payload_str).unwrap();
+            match ev {
+                pomodorum_domain::DomainEvent::SessionExtended { delta_ms, .. } => delta_ms,
+                other => panic!("unexpected event: {other:?}"),
+            }
+        })
+        .collect();
+    assert_eq!(extended_deltas, vec![300_000, -300_000]);
+
+    // Compatibilidad retroactiva al deserializar filas históricas con `extra_ms`
+    let legacy: pomodorum_domain::DomainEvent = serde_json::from_str(
+        r#"{"type":"session_extended","occurred_at_ms":1000,"extra_ms":300000}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        legacy,
+        pomodorum_domain::DomainEvent::SessionExtended {
+            occurred_at_ms: 1000,
+            delta_ms: 300_000,
+        }
+    );
 }

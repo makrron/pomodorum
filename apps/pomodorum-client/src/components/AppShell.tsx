@@ -182,6 +182,77 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </aside>
 
+        {/* Barra superior de utilidades en ventana estrecha (< md) */}
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-rail)] px-3 py-1.5 md:hidden">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setQuickCaptureOpen(true)}
+              title={t("nav.quickCapture")}
+              aria-label={t("nav.quickCapture")}
+              className="flex items-center justify-center rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--accent-focus)]"
+            >
+              <PlusCircle className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              title={`${t("cmdPalette.title")} (Ctrl/Cmd + K)`}
+              aria-label={t("cmdPalette.title")}
+              className="flex items-center justify-center rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--accent-focus)]"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setImportPlanModalOpen(true, "import")}
+              title={t("nav.importPlan")}
+              aria-label={t("nav.importPlan")}
+              className="flex items-center justify-center rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--accent-focus)]"
+            >
+              <FileUp className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCategoriesModalOpen(true)}
+              title={t("nav.categories")}
+              aria-label={t("nav.categories")}
+              className="flex items-center justify-center rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              <Tag className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="flex items-center gap-1">
+            {isRunning && (
+              <span className="tabular-nums rounded-full bg-[var(--accent-focus)]/15 px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-focus)]">
+                {snapshot.formatted_remaining}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => void toggleMiniTimer()}
+              title={t("nav.miniTimer")}
+              aria-label={t("nav.miniTimer")}
+              className="flex items-center justify-center rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              <PictureInPicture2 className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              title={t("nav.toggleTheme")}
+              aria-label={t("nav.toggleTheme")}
+              className="flex items-center justify-center rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              {darkMode ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </header>
+
         {/* Contenido principal */}
         <main className="min-h-0 flex-1 overflow-y-auto pb-16 md:pb-0">
           {children}

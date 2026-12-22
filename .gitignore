@@ -63,3 +63,11 @@ logs/
 # Python
 __pycache__/
 *.py[cod]
+
+# QA / Coverage / SonarQube local reports
+coverage/
+.qa-reports/
+.scannerwork/
+lcov.info
+playwright-report/
+test-results/

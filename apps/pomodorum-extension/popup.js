@@ -1,4 +1,4 @@
-import { normalizeHost } from "./matcher.js";
+import { normalizeHost, trimTrailingChar } from "./matcher.js";
 
 const api = globalThis.browser ?? globalThis.chrome;
 
@@ -173,7 +173,7 @@ async function detectActiveTab() {
     tabHostEl.textContent = host;
     tabActions.hidden = !isConnected;
 
-    const cleanPath = parsed.pathname.replace(/\/+$/, "");
+    const cleanPath = trimTrailingChar(parsed.pathname, "/");
     if (cleanPath && cleanPath !== "/") {
       currentPathPattern = `${host}${cleanPath.toLowerCase()}`;
       btnBlockPath.textContent = `Bloquear ruta ${cleanPath}`;

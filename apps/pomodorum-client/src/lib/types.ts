@@ -60,6 +60,7 @@ export interface TimerSnapshot {
   remaining_ms: number;
   overtime_ms: number;
   planned_duration_ms: number;
+  breathing_duration_ms?: number | null;
   started_at_utc_ms: number | null;
   formatted_remaining: string;
   suggested_break: BreakKind | null;
@@ -291,6 +292,7 @@ export interface PlatformCapabilities {
   system_calendar_write: boolean;
   idle_detection?: boolean;
   prefer_native_audio?: boolean;
+  url_scheme?: boolean;
 }
 
 export type SoundCue =

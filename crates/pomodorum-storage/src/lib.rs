@@ -27,6 +27,34 @@ pub struct SqliteStorage {
     db_path: Option<PathBuf>,
 }
 
+/// Restringe los permisos de un directorio privado de datos a `0700` en sistemas Unix (Linux/macOS).
+pub fn harden_private_dir(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700));
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+    }
+}
+
+/// Restringe los permisos de un archivo sensible (SQLite, WAL, backup) a `0600` en sistemas Unix.
+pub fn harden_private_file(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if path.exists() {
+            let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+    }
+}
+
 impl SqliteStorage {
     /// Abre una base de datos SQLite en memoria y ejecuta migraciones (útil para tests).
     pub async fn connect_in_memory() -> Result<Self, DomainError> {
@@ -53,6 +81,12 @@ impl SqliteStorage {
 
     /// Abre o crea una base de datos SQLite en disco en modo WAL y ejecuta migraciones.
     pub async fn connect_file(path: &Path) -> Result<Self, DomainError> {
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                let _ = std::fs::create_dir_all(parent);
+                harden_private_dir(parent);
+            }
+        }
         let existed_with_data = std::fs::metadata(path)
             .map(|m| m.len() > 0)
             .unwrap_or(false);
@@ -112,6 +146,11 @@ impl SqliteStorage {
             .run(&pool)
             .await
             .map_err(|e| DomainError::Storage(e.to_string()))?;
+
+        harden_private_file(path);
+        let base_str = path.as_os_str().to_string_lossy();
+        harden_private_file(Path::new(&format!("{base_str}-wal")));
+        harden_private_file(Path::new(&format!("{base_str}-shm")));
 
         Ok(Self {
             pool,

@@ -1,4 +1,11 @@
+import { pomodorumApi } from "./ipc";
 import type { SessionHistoryItem } from "./types";
+
+type NativeSaveTextFn = (
+  defaultFilename: string,
+  content: string,
+  extension: string,
+) => Promise<string | null>;
 
 function mapSessionType(item: SessionHistoryItem): string {
   const s = item.session;
@@ -20,12 +27,32 @@ function downloadBlob(filename: string, content: string, mime: string): void {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * Saves an exported text file (CSV, JSON, PPF).
+ * Uses the native Tauri save dialog in Desktop runtimes (avoiding macOS wry Blob cancellation)
+ * and falls back to browser Blob download in web/preview mode.
+ */
+export async function saveTextFile(
+  filename: string,
+  content: string,
+  mime: string,
+  extension: string,
+  nativeSave?: NativeSaveTextFn,
+): Promise<string | null> {
+  const saveFn = nativeSave ?? pomodorumApi.saveTextExport;
+  if (saveFn) {
+    return saveFn(filename, content, extension);
+  }
+  downloadBlob(filename, content, mime);
+  return filename;
+}
+
 function csvCell(value: string): string {
   const escaped = value.replaceAll('"', '""');
   return `"${escaped}"`;
 }
 
-export function exportSessionsAsCsv(items: SessionHistoryItem[]): void {
+export function buildSessionsCsv(items: SessionHistoryItem[]): string {
   const header = [
     "Name",
     "Category",
@@ -61,14 +88,10 @@ export function exportSessionsAsCsv(items: SessionHistoryItem[]): void {
     ].join(",");
   });
 
-  downloadBlob(
-    `pomodorum-export-${new Date().toISOString().slice(0, 10)}.csv`,
-    [header, ...rows].join("\n"),
-    "text/csv;charset=utf-8",
-  );
+  return [header, ...rows].join("\n");
 }
 
-export function exportSessionsAsJson(items: SessionHistoryItem[]): void {
+export function buildSessionsJson(items: SessionHistoryItem[]): string {
   const payload = items.map((item) => {
     const s = item.session;
     return {
@@ -97,9 +120,31 @@ export function exportSessionsAsJson(items: SessionHistoryItem[]): void {
     };
   });
 
-  downloadBlob(
+  return JSON.stringify(payload, null, 2);
+}
+
+export async function exportSessionsAsCsv(
+  items: SessionHistoryItem[],
+  nativeSave?: NativeSaveTextFn,
+): Promise<string | null> {
+  return saveTextFile(
+    `pomodorum-export-${new Date().toISOString().slice(0, 10)}.csv`,
+    buildSessionsCsv(items),
+    "text/csv;charset=utf-8",
+    "csv",
+    nativeSave,
+  );
+}
+
+export async function exportSessionsAsJson(
+  items: SessionHistoryItem[],
+  nativeSave?: NativeSaveTextFn,
+): Promise<string | null> {
+  return saveTextFile(
     `pomodorum-export-${new Date().toISOString().slice(0, 10)}.json`,
-    JSON.stringify(payload, null, 2),
+    buildSessionsJson(items),
     "application/json;charset=utf-8",
+    "json",
+    nativeSave,
   );
 }

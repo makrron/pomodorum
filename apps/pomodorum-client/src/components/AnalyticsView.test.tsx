@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AnalyticsReport, SessionHistoryItem } from "../lib/types";
+import { pomodorumApi } from "../lib/ipc";
 import { usePomodorumStore } from "../store/usePomodorumStore";
 import { AnalyticsView } from "./AnalyticsView";
 
@@ -163,7 +164,7 @@ describe("AnalyticsView & SessionLogView", () => {
   it("switches to 3-pane Session Log, shows multi-month history and filters by search", async () => {
     render(<AnalyticsView />);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Session Log" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Registro de sesiones" }));
 
     await waitFor(() => {
       expect(screen.getByTestId("session-log-months")).toBeInTheDocument();
@@ -196,7 +197,7 @@ describe("AnalyticsView & SessionLogView", () => {
     fireEvent.click(barBtn);
 
     const openInLogBtn = screen.getByRole("button", {
-      name: "Ver en Session Log",
+      name: "Ver en registro de sesiones",
     });
     expect(openInLogBtn).toBeInTheDocument();
     fireEvent.click(openInLogBtn);
@@ -204,5 +205,61 @@ describe("AnalyticsView & SessionLogView", () => {
     await waitFor(() => {
       expect(screen.getByTestId("session-log-months")).toBeInTheDocument();
     });
+  });
+
+  it("exports CSV and JSON via native saveTextExport with confirmation and error feedback", async () => {
+    const origSave = pomodorumApi.saveTextExport;
+    const saveMock = vi
+      .fn()
+      .mockResolvedValueOnce("/tmp/export.csv")
+      .mockResolvedValueOnce("/tmp/export.json")
+      .mockRejectedValueOnce(new Error("disk full"));
+    pomodorumApi.saveTextExport = saveMock;
+
+    try {
+      render(<AnalyticsView />);
+
+      fireEvent.click(screen.getByRole("button", { name: /Exportar/i }));
+      fireEvent.click(screen.getByRole("button", { name: /CSV/i }));
+      await waitFor(() => {
+        expect(screen.getByRole("status")).toHaveTextContent("/tmp/export.csv");
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /Exportar/i }));
+      fireEvent.click(screen.getByRole("button", { name: /JSON/i }));
+      await waitFor(() => {
+        expect(screen.getByRole("status")).toHaveTextContent(
+          "/tmp/export.json",
+        );
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: /Exportar/i }));
+      fireEvent.click(screen.getByRole("button", { name: /CSV/i }));
+      await waitFor(() => {
+        expect(screen.getByRole("status")).toHaveTextContent("disk full");
+      });
+    } finally {
+      pomodorumApi.saveTextExport = origSave;
+    }
+  });
+
+  it("opens ManualSessionModal from Analytics defaulted to today even in Month view", () => {
+    render(<AnalyticsView />);
+    expect(
+      screen.getByRole("button", { name: /Seleccionar periodo|Select period/i }),
+    ).toHaveTextContent(/Este mes|This month/i);
+
+    const addBtn = screen.getByRole("button", {
+      name: /Registrar sesión manual|Log manual session|Añadir sesión manual|Add manual session/i,
+    });
+    fireEvent.click(addBtn);
+
+    const dateInput = screen.getByLabelText(/Fecha|Date/i) as HTMLInputElement;
+    const now = new Date();
+    const expectedToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    expect(dateInput.value).toBe(expectedToday);
   });
 });

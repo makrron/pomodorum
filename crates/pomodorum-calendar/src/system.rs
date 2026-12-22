@@ -9,7 +9,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chrono::Utc;
+use jiff::Timestamp;
 #[cfg(target_os = "macos")]
 use pomodorum_domain::ExternalCalendarEvent;
 use pomodorum_domain::{
@@ -208,7 +208,7 @@ impl SystemCalendarConnector {
             }
         }
 
-        let now_ms = Utc::now().timestamp_millis();
+        let now_ms = Timestamp::now().as_millisecond();
         let mut events = Vec::new();
         let mut seen: HashSet<(String, i64)> = HashSet::new();
 
@@ -451,7 +451,7 @@ function run(argv) {
     .await?;
     let parsed: Vec<serde_json::Value> = serde_json::from_str(&raw)
         .map_err(|e| DomainError::Storage(format!("error parseando eventos EventKit: {e}")))?;
-    let now_ms = Utc::now().timestamp_millis();
+    let now_ms = Timestamp::now().as_millisecond();
     let events = parsed
         .into_iter()
         .map(|v| ExternalCalendarEvent {

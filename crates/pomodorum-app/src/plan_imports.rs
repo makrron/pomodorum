@@ -1,7 +1,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use chrono_tz::Tz;
+use jiff::tz::TimeZone;
 use pomodorum_domain::*;
 
 use crate::commands::*;
@@ -35,8 +35,8 @@ impl AppService {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .unwrap_or("UTC");
-        let default_tz = default_tz_str.parse::<Tz>().unwrap_or(chrono_tz::UTC);
-        let fallback_anchor = date_iso_in_tz(now, default_tz);
+        let default_tz = TimeZone::get(default_tz_str).unwrap_or(TimeZone::UTC);
+        let fallback_anchor = date_iso_in_tz(now, &default_tz);
 
         let (doc, mut issues) = match parse_and_validate_ppf_v1(raw_json) {
             Ok(parsed) => parsed,
@@ -48,7 +48,7 @@ impl AppService {
                         title: String::new(),
                         description: String::new(),
                         resolved_anchor_date: fallback_anchor,
-                        resolved_timezone: default_tz.name().to_string(),
+                        resolved_timezone: default_tz.iana_name().unwrap_or("UTC").to_string(),
                         can_import: false,
                         issues: errs,
                         categories: Vec::new(),
@@ -64,7 +64,7 @@ impl AppService {
         };
 
         let resolved_tz = if let Some(raw_tz) = &doc.meta.timezone {
-            match raw_tz.parse::<Tz>() {
+            match TimeZone::get(raw_tz) {
                 Ok(parsed) => parsed,
                 Err(_) => {
                     issues.push(PpfValidationIssue {
@@ -94,14 +94,14 @@ impl AppService {
                     doc.meta
                         .anchor_date
                         .clone()
-                        .unwrap_or_else(|| date_iso_in_tz(now, resolved_tz))
+                        .unwrap_or_else(|| date_iso_in_tz(now, &resolved_tz))
                 }
             }
         } else {
             doc.meta
                 .anchor_date
                 .clone()
-                .unwrap_or_else(|| date_iso_in_tz(now, resolved_tz))
+                .unwrap_or_else(|| date_iso_in_tz(now, &resolved_tz))
         };
 
         let existing_categories = self.categories.list_active().await?;
@@ -241,10 +241,10 @@ impl AppService {
             let mut target_date = None;
 
             if let Some(due_at) = &task_spec.due_at {
-                match parse_iso_datetime_in_tz(due_at, resolved_tz) {
+                match parse_iso_datetime_in_tz(due_at, &resolved_tz) {
                     Ok(ms) => {
                         due_at_ms = Some(ms);
-                        target_date = Some(date_iso_in_tz(ms, resolved_tz));
+                        target_date = Some(date_iso_in_tz(ms, &resolved_tz));
                     }
                     Err(msg) => {
                         issues.push(PpfValidationIssue {
@@ -261,7 +261,7 @@ impl AppService {
                             Some(t) => validate_hhmm(t).unwrap_or((18, 0)),
                             None => (18, 0),
                         };
-                        match resolve_hhmm_in_tz(&date_iso, hour, min, resolved_tz) {
+                        match resolve_hhmm_in_tz(&date_iso, hour, min, &resolved_tz) {
                             Ok(ms) => {
                                 due_at_ms = Some(ms);
                                 target_date = Some(date_iso);
@@ -445,8 +445,9 @@ impl AppService {
                 match shift_iso_date(&resolved_anchor_date, rel.day_offset) {
                     Ok(date_iso) => {
                         if ev_spec.all_day {
-                            let s = resolve_hhmm_in_tz(&date_iso, 0, 0, resolved_tz).unwrap_or(now);
-                            let e = resolve_hhmm_in_tz(&date_iso, 23, 59, resolved_tz)
+                            let s =
+                                resolve_hhmm_in_tz(&date_iso, 0, 0, &resolved_tz).unwrap_or(now);
+                            let e = resolve_hhmm_in_tz(&date_iso, 23, 59, &resolved_tz)
                                 .unwrap_or(s + 60_000);
                             (s, e, date_iso)
                         } else {
@@ -456,7 +457,7 @@ impl AppService {
                                 .and_then(|t| validate_hhmm(t).ok())
                                 .unwrap_or((9, 0));
                             let s =
-                                resolve_hhmm_in_tz(&date_iso, hh, mm, resolved_tz).unwrap_or(now);
+                                resolve_hhmm_in_tz(&date_iso, hh, mm, &resolved_tz).unwrap_or(now);
                             let dur = i64::from(rel.duration_mins.unwrap_or(30).max(1));
                             (s, s + dur * 60_000, date_iso)
                         }
@@ -472,7 +473,7 @@ impl AppService {
                 }
             } else {
                 let s = match ev_spec.starts_at.as_deref() {
-                    Some(raw_s) => match parse_iso_datetime_in_tz(raw_s, resolved_tz) {
+                    Some(raw_s) => match parse_iso_datetime_in_tz(raw_s, &resolved_tz) {
                         Ok(ms) => ms,
                         Err(msg) => {
                             issues.push(PpfValidationIssue {
@@ -486,7 +487,7 @@ impl AppService {
                     None => now,
                 };
                 let e = match ev_spec.ends_at.as_deref() {
-                    Some(raw_e) => match parse_iso_datetime_in_tz(raw_e, resolved_tz) {
+                    Some(raw_e) => match parse_iso_datetime_in_tz(raw_e, &resolved_tz) {
                         Ok(ms) => ms,
                         Err(msg) => {
                             issues.push(PpfValidationIssue {
@@ -507,7 +508,7 @@ impl AppService {
                         severity: PpfIssueSeverity::Error,
                     });
                 }
-                let date_iso = date_iso_in_tz(s, resolved_tz);
+                let date_iso = date_iso_in_tz(s, &resolved_tz);
                 (s, e.max(s + 60_000), date_iso)
             };
 
@@ -631,7 +632,7 @@ impl AppService {
 
         let mut day_budgets = Vec::with_capacity(affected_dates.len());
         for date in affected_dates {
-            let (day_start, day_end) = day_bounds_in_tz(&date, resolved_tz)?;
+            let (day_start, day_end) = day_bounds_in_tz(&date, &resolved_tz)?;
             let mut before_intervals = Vec::new();
             let mut existing_agenda_events = Vec::new();
             if let Some(agenda_repo) = &self.agenda {
@@ -752,7 +753,7 @@ impl AppService {
             title: title.clone(),
             description: doc.meta.description.clone(),
             resolved_anchor_date: resolved_anchor_date.clone(),
-            resolved_timezone: resolved_tz.name().to_string(),
+            resolved_timezone: resolved_tz.iana_name().unwrap_or("UTC").to_string(),
             can_import: !has_errors,
             issues,
             categories: preview_categories,
@@ -864,7 +865,7 @@ impl AppService {
     pub async fn export_plan_ppf(&self, cmd: ExportPlanCommand) -> Result<String, AppError> {
         let anchor_date = validate_agenda_date(&cmd.anchor_date)?;
         let anchor_days = pomodorum_domain::iso_date_to_days(&anchor_date)?;
-        let tz = cmd.timezone.trim().parse::<Tz>().unwrap_or(chrono_tz::UTC);
+        let tz = TimeZone::get(cmd.timezone.trim()).unwrap_or(TimeZone::UTC);
         let prefs = self.preferences.load().await?;
 
         let categories = self.categories.list_active().await?;
@@ -896,7 +897,7 @@ impl AppService {
 
                     let (due_at, due_relative) = match task.due_at_ms {
                         Some(ms) if cmd.relative_dates => {
-                            let (d_iso, hh, mm) = date_and_hm_in_tz(ms, tz);
+                            let (d_iso, hh, mm) = date_and_hm_in_tz(ms, &tz);
                             let d_days =
                                 pomodorum_domain::iso_date_to_days(&d_iso).unwrap_or(anchor_days);
                             (
@@ -907,7 +908,7 @@ impl AppService {
                                 }),
                             )
                         }
-                        Some(ms) => (Some(format_rfc3339_in_tz(ms, tz)), None),
+                        Some(ms) => (Some(format_rfc3339_in_tz(ms, &tz)), None),
                         None => (None, None),
                     };
 
@@ -985,7 +986,7 @@ impl AppService {
                         .clone()
                         .unwrap_or_else(|| format!("evt-{}", ev.id.0));
                     let (starts_at, ends_at, relative) = if cmd.relative_dates {
-                        let (d_iso, hh, mm) = date_and_hm_in_tz(ev.starts_at_ms, tz);
+                        let (d_iso, hh, mm) = date_and_hm_in_tz(ev.starts_at_ms, &tz);
                         let d_days =
                             pomodorum_domain::iso_date_to_days(&d_iso).unwrap_or(anchor_days);
                         let dur =
@@ -1006,8 +1007,8 @@ impl AppService {
                         )
                     } else {
                         (
-                            Some(format_rfc3339_in_tz(ev.starts_at_ms, tz)),
-                            Some(format_rfc3339_in_tz(ev.ends_at_ms, tz)),
+                            Some(format_rfc3339_in_tz(ev.starts_at_ms, &tz)),
+                            Some(format_rfc3339_in_tz(ev.ends_at_ms, &tz)),
                             None,
                         )
                     };
@@ -1049,7 +1050,7 @@ impl AppService {
                     UiLanguage::Es => "Exportado desde Pomodorum".to_string(),
                     UiLanguage::En => "Exported from Pomodorum".to_string(),
                 },
-                timezone: Some(tz.name().to_string()),
+                timezone: Some(tz.iana_name().unwrap_or("UTC").to_string()),
                 anchor_date: Some(anchor_date),
             },
             categories: ppf_categories,
@@ -1136,12 +1137,11 @@ impl AppService {
     ) -> Result<String, AppError> {
         let prefs = self.preferences.load().await?;
         let valid_date = validate_agenda_date(&today_iso)
-            .unwrap_or_else(|_| date_iso_in_tz(self.clock.now_utc_ms(), chrono_tz::UTC));
-        let tz = timezone
-            .trim()
-            .parse::<Tz>()
-            .map(|z| z.name().to_string())
-            .unwrap_or_else(|_| "UTC".to_string());
+            .unwrap_or_else(|_| date_iso_in_tz(self.clock.now_utc_ms(), &TimeZone::UTC));
+        let tz = TimeZone::get(timezone.trim())
+            .ok()
+            .and_then(|z| z.iana_name().map(ToString::to_string))
+            .unwrap_or_else(|| "UTC".to_string());
         Ok(ppf_v1_ai_prompt_template(prefs.language, &valid_date, &tz))
     }
 }

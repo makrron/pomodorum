@@ -101,6 +101,9 @@ interface PomodorumStoreState {
   darkMode: boolean;
   selectedCalendarDayMs: number;
   selectedAgendaDate: string;
+  lastKnownTodayMs: number;
+  lastKnownTodayIso: string;
+  checkDayRollover: () => Promise<boolean>;
   lastAnalyticsRange: {
     startMs: number;
     endMs: number;
@@ -344,7 +347,7 @@ interface PomodorumStoreState {
 
 const DAY_MS = 86_400_000;
 
-function startOfTodayLocalMs(): number {
+export function startOfTodayLocalMs(): number {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 }
@@ -401,6 +404,8 @@ export const usePomodorumStore = create<PomodorumStoreState>((set, get) => ({
   darkMode: true,
   selectedCalendarDayMs: startOfTodayLocalMs(),
   selectedAgendaDate: formatLocalIsoDate(Date.now()),
+  lastKnownTodayMs: startOfTodayLocalMs(),
+  lastKnownTodayIso: formatLocalIsoDate(Date.now()),
   lastAnalyticsRange: null,
 
   snapshot: EMPTY_SNAPSHOT,
@@ -605,6 +610,8 @@ export const usePomodorumStore = create<PomodorumStoreState>((set, get) => ({
         blockPacks,
         extensionBridgeStatus,
         darkMode: preferences.theme !== "light",
+        lastKnownTodayMs: todayStart,
+        lastKnownTodayIso: formatLocalIsoDate(todayStart),
         selectedCategoryId: firstCategory ? firstCategory.id : null,
         selectedDurationMins:
           firstCategory?.default_duration_mins ?? preferences.focus_duration_mins,
@@ -852,6 +859,38 @@ export const usePomodorumStore = create<PomodorumStoreState>((set, get) => ({
       set({ error: formatIpcError(err) });
       return () => {};
     }
+  },
+
+  checkDayRollover: async () => {
+    const nextTodayMs = startOfTodayLocalMs();
+    const nextTodayIso = formatLocalIsoDate(nextTodayMs);
+    const {
+      lastKnownTodayMs,
+      lastKnownTodayIso,
+      selectedCalendarDayMs,
+      selectedAgendaDate,
+    } = get();
+    if (
+      nextTodayMs === lastKnownTodayMs &&
+      nextTodayIso === lastKnownTodayIso
+    ) {
+      return false;
+    }
+    const nextState: Partial<PomodorumStoreState> = {
+      lastKnownTodayMs: nextTodayMs,
+      lastKnownTodayIso: nextTodayIso,
+    };
+    if (selectedCalendarDayMs === lastKnownTodayMs) {
+      nextState.selectedCalendarDayMs = nextTodayMs;
+    }
+    if (selectedAgendaDate === lastKnownTodayIso) {
+      nextState.selectedAgendaDate = nextTodayIso;
+    }
+    set(nextState);
+    if (get().initialized) {
+      await get().refreshWorkspaceData();
+    }
+    return true;
   },
 
   refreshWorkspaceData: async () => {

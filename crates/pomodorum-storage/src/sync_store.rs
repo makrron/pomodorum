@@ -291,12 +291,12 @@ fn str_mood(raw: &str) -> Result<Mood, DomainError> {
 
 async fn local_updated_at(
     tx: &mut Transaction<'_, Sqlite>,
-    table: &str,
-    id_col: &str,
+    table: &'static str,
+    id_col: &'static str,
     id_val: &str,
 ) -> Result<Option<i64>, DomainError> {
     let sql = format!("SELECT updated_at_ms FROM {table} WHERE {id_col} = ?");
-    let row = sqlx::query(&sql)
+    let row = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(id_val)
         .fetch_optional(&mut **tx)
         .await
@@ -306,7 +306,7 @@ async fn local_updated_at(
 
 async fn apply_soft_delete(
     tx: &mut Transaction<'_, Sqlite>,
-    table: &str,
+    table: &'static str,
     id_val: &str,
     deleted_at_ms: i64,
 ) -> Result<bool, DomainError> {
@@ -319,7 +319,7 @@ async fn apply_soft_delete(
     }
 
     let sql = format!("UPDATE {table} SET deleted_at_ms = ?, updated_at_ms = ? WHERE id = ?");
-    sqlx::query(&sql)
+    sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(deleted_at_ms)
         .bind(deleted_at_ms)
         .bind(id_val)
@@ -712,7 +712,10 @@ impl SqliteStorage {
 
         // 2. Tasks
         let task_rows = sqlx::query(
-            "SELECT id, title, description, category_id, status, priority, estimated_mins, due_at_ms, pinned_for_date, recurrence_rule_json, source_plan_id, external_key, sort_order, completed_at_ms, created_at_ms, updated_at_ms, deleted_at_ms FROM tasks",
+            "SELECT id, title, description, category_id, status, priority, estimated_mins, \
+             due_at_ms, pinned_for_date, recurrence_rule_json, source_plan_id, external_key, \
+             sort_order, completed_at_ms, created_at_ms, updated_at_ms, deleted_at_ms \
+             FROM tasks",
         )
         .fetch_all(&self.pool)
         .await
@@ -852,7 +855,10 @@ impl SqliteStorage {
 
         // 5. Agenda Events
         let ev_rows = sqlx::query(
-            "SELECT id, title, description, location, meeting_url, category_id, linked_task_id, starts_at_ms, ends_at_ms, all_day, color_hex, reminder_offsets_json, source_plan_id, external_key, created_at_ms, updated_at_ms, deleted_at_ms FROM agenda_events",
+            "SELECT id, title, description, location, meeting_url, category_id, linked_task_id, \
+             starts_at_ms, ends_at_ms, all_day, color_hex, reminder_offsets_json, source_plan_id, \
+             external_key, created_at_ms, updated_at_ms, deleted_at_ms \
+             FROM agenda_events",
         )
         .fetch_all(&self.pool)
         .await

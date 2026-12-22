@@ -293,6 +293,40 @@ describe("Calendar direct editing (Phase 7E-A)", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("lets user clear duration field and type 40 without prepending 1 in EditSessionModal", async () => {
+    const start = todayStartMs();
+    const onClose = vi.fn();
+    render(<EditSessionModal item={completedItem} onClose={onClose} />);
+
+    const durationInput = screen.getByLabelText(
+      /Duración|Duration/i,
+    ) as HTMLInputElement;
+    const saveBtn = screen.getByRole("button", {
+      name: /Guardar cambios|Save changes/i,
+    });
+
+    // Clearing the field must stay empty and disable save, never force "1"
+    fireEvent.change(durationInput, { target: { value: "" } });
+    expect(durationInput.value).toBe("");
+    expect(saveBtn).toBeDisabled();
+
+    // Typing "40" must produce "40", not "140"
+    fireEvent.change(durationInput, { target: { value: "40" } });
+    expect(durationInput.value).toBe("40");
+    expect(saveBtn).toBeEnabled();
+
+    fireEvent.click(saveBtn);
+    const updateMock = usePomodorumStore.getState().updateSession;
+    await waitFor(() => expect(updateMock).toHaveBeenCalledTimes(1));
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        session_id: "hist-edit-1",
+        started_at_ms: start + 9 * 3_600_000,
+        ended_at_ms: start + 9 * 3_600_000 + 40 * 60_000,
+      }),
+    );
+  });
+
   it("opens context menu on right click for quick duration, duplicate, and delete", async () => {
     const start = todayStartMs();
     render(<CalendarTimelinePane />);

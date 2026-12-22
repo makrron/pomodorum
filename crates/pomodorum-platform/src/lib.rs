@@ -139,6 +139,7 @@ pub fn current_platform_capabilities() -> PlatformCapabilities {
             system_calendar_write: true,
             idle_detection: idle::OsIdleDetector::is_available(),
             prefer_native_audio: false,
+            url_scheme: false,
         }
     }
 
@@ -158,6 +159,7 @@ pub fn current_platform_capabilities() -> PlatformCapabilities {
             system_calendar_write: true,
             idle_detection: idle::OsIdleDetector::is_available(),
             prefer_native_audio: is_linux_appimage(),
+            url_scheme: false,
         }
     }
 
@@ -176,6 +178,7 @@ pub fn current_platform_capabilities() -> PlatformCapabilities {
             system_calendar_write: true,
             idle_detection: idle::OsIdleDetector::is_available(),
             prefer_native_audio: false,
+            url_scheme: false,
         }
     }
 
@@ -194,6 +197,7 @@ pub fn current_platform_capabilities() -> PlatformCapabilities {
             system_calendar_write: false,
             idle_detection: false,
             prefer_native_audio: false,
+            url_scheme: false,
         }
     }
 
@@ -288,6 +292,10 @@ fn sanitize_appimage_env(cmd: &mut std::process::Command) {
 /// - En Linux dentro de un AppImage limpia `LD_LIBRARY_PATH` y overrides de runtime
 ///   para evitar conflictos glibc/ABI con binarios del host (`paplay`, `gdbus`, `xdg-open`, etc.).
 pub fn host_command(program: &str) -> std::process::Command {
+    #[cfg_attr(
+        not(any(target_os = "windows", target_os = "linux")),
+        allow(unused_mut)
+    )]
     let mut cmd = std::process::Command::new(program);
     #[cfg(target_os = "windows")]
     {
@@ -361,7 +369,7 @@ pub fn send_os_notification(title: &str, body: &str) -> Result<(), DomainError> 
         {
             tracing::debug!(?err, "error enviando notificación macOS");
         }
-        return Ok(());
+        Ok(())
     }
 
     #[cfg(target_os = "windows")]
@@ -477,6 +485,9 @@ mod tests {
     fn current_platform_capabilities_reports_honest_flags() {
         let caps = current_platform_capabilities();
         assert!(caps.native_notifications);
+        assert!(!caps.url_scheme);
+        #[cfg(target_os = "macos")]
+        assert!(!caps.system_dnd);
         #[cfg(target_os = "linux")]
         assert!(caps.floating_mini_timer);
     }

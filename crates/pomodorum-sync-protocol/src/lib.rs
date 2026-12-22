@@ -462,6 +462,12 @@ pub struct P2pExchangeRequest {
     pub sender_device_id: Uuid,
     pub sender_device_name: String,
     pub envelope: Option<SyncEnvelope>,
+    #[serde(default)]
+    pub sender_reply_host: Option<String>,
+    #[serde(default)]
+    pub sender_reply_port: Option<u16>,
+    #[serde(default)]
+    pub sender_auth_token: Option<String>,
 }
 
 /// Respuesta `POST /v1/p2p/exchange`.

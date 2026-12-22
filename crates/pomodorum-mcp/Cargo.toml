@@ -9,9 +9,7 @@ description = "Servidor MCP local (stdio) y puente autenticado para asistentes d
 
 [dependencies]
 axum.workspace = true
-chrono.workspace = true
-chrono-tz.workspace = true
-iana-time-zone = "0.1"
+jiff.workspace = true
 pomodorum-app = { path = "../pomodorum-app" }
 pomodorum-calendar = { path = "../pomodorum-calendar" }
 pomodorum-domain.workspace = true

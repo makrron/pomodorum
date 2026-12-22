@@ -909,4 +909,64 @@ describe("SettingsView", () => {
       null,
     );
   });
+
+  it("disables DND toggle and hides URL scheme card when platform capabilities are false", () => {
+    usePomodorumStore.setState({
+      capabilities: {
+        tray_text: true,
+        floating_mini_timer: true,
+        global_shortcuts: true,
+        web_blocker: true,
+        app_blocker: true,
+        system_dnd: false,
+        native_notifications: true,
+        haptics: false,
+        system_calendar_read: true,
+        system_calendar_write: true,
+        idle_detection: true,
+        prefer_native_audio: false,
+        url_scheme: false,
+      },
+    });
+
+    render(<SettingsView />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Bloqueador web y apps" }),
+    );
+    const dndToggle = screen.getByLabelText(
+      "Activar No Molestar (DND) durante Focus",
+    );
+    expect(dndToggle).toBeDisabled();
+    expect(
+      screen.getByText(/No disponible automáticamente en esta plataforma/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Atajos/i }));
+    expect(screen.queryByText(/pomodorum:\/\/\/start/i)).not.toBeInTheDocument();
+  });
+
+  it("shows URL scheme card only when capabilities.url_scheme is true", () => {
+    usePomodorumStore.setState({
+      capabilities: {
+        tray_text: true,
+        floating_mini_timer: true,
+        global_shortcuts: true,
+        web_blocker: true,
+        app_blocker: true,
+        system_dnd: true,
+        native_notifications: true,
+        haptics: false,
+        system_calendar_read: true,
+        system_calendar_write: true,
+        idle_detection: true,
+        prefer_native_audio: false,
+        url_scheme: true,
+      },
+    });
+
+    render(<SettingsView />);
+    fireEvent.click(screen.getByRole("button", { name: /Atajos/i }));
+    expect(screen.getByText(/pomodorum:\/\/\/start/i)).toBeInTheDocument();
+  });
 });

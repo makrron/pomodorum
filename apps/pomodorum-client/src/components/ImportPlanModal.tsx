@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 
+import { saveTextFile } from "../lib/export";
 import { useI18n } from "../lib/i18n";
 import type {
   ImportConflictPolicy,
@@ -402,13 +403,21 @@ export function ImportPlanModal() {
 
   const handleDownloadExport = () => {
     if (!exportedJson) return;
-    const blob = new Blob([exportedJson], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `plan-${todayIso}.pomodorum.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveTextFile(
+      `plan-${todayIso}.pomodorum.json`,
+      exportedJson,
+      "application/json;charset=utf-8",
+      "json",
+    )
+      .then((saved) => {
+        if (saved) {
+          setStatusBanner(t("analytics.exportSaved", { path: saved }));
+        }
+      })
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        setStatusBanner(t("analytics.exportError", { error: msg }));
+      });
   };
 
   return (
@@ -423,54 +432,66 @@ export function ImportPlanModal() {
     >
       <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl">
         {/* Cabecera */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <FileUp className="h-4.5 w-4.5 shrink-0 text-[var(--accent-focus)]" />
-            <div>
-              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                {t("plan.modalTitle")}
-              </h2>
-              <p className="text-[11px] text-[var(--text-secondary)]">
-                {t("plan.modalSubtitle")}
-              </p>
+        <div className="flex flex-col gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <FileUp className="h-4.5 w-4.5 shrink-0 text-[var(--accent-focus)]" />
+              <div>
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                  {t("plan.modalTitle")}
+                </h2>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  {t("plan.modalSubtitle")}
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setImportPlanModalOpen(false)}
+              aria-label={t("common.close")}
+              className="shrink-0 rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:hidden"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1">
-            {(
-              [
-                { id: "import", label: t("plan.tabImport"), icon: Upload },
-                { id: "templates", label: t("plan.tabTemplates"), icon: Layers },
-                { id: "history", label: t("plan.tabHistory"), icon: History },
-              ] as const
-            ).map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                    tab === item.id
-                      ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1">
+              {(
+                [
+                  { id: "import", label: t("plan.tabImport"), icon: Upload },
+                  { id: "templates", label: t("plan.tabTemplates"), icon: Layers },
+                  { id: "history", label: t("plan.tabHistory"), icon: History },
+                ] as const
+              ).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                      tab === item.id
+                        ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
 
-          <button
-            type="button"
-            onClick={() => setImportPlanModalOpen(false)}
-            aria-label={t("common.close")}
-            className="rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
+            <button
+              type="button"
+              onClick={() => setImportPlanModalOpen(false)}
+              aria-label={t("common.close")}
+              className="hidden shrink-0 rounded-lg p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)] sm:inline-flex"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Cuerpo */}

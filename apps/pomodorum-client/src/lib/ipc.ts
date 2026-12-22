@@ -266,6 +266,11 @@ export interface PomodorumApi {
   checkForUpdates?(): Promise<AppUpdateInfo>;
   installAvailableUpdate?(): Promise<void>;
   onUpdaterProgress?(cb: (progress: UpdaterProgressEvent) => void): Promise<() => void>;
+  saveTextExport?(
+    defaultFilename: string,
+    content: string,
+    extension: string,
+  ): Promise<string | null>;
 }
 
 export { isWebServerRuntime };
@@ -555,7 +560,15 @@ const tauriListen: RpcListen = async (eventName, cb) => {
   return unlisten;
 };
 
-const tauriApi: PomodorumApi = buildRpcApi(invoke, tauriListen);
+const tauriApi: PomodorumApi = {
+  ...buildRpcApi(invoke, tauriListen),
+  saveTextExport: (defaultFilename, content, extension) =>
+    invoke<string | null>("save_text_export", {
+      defaultFilename,
+      content,
+      extension,
+    }),
+};
 
 const webApi: PomodorumApi = {
   ...buildRpcApi(webInvoke, webListen),

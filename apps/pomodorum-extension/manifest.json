@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Pomodorum Focus Shield",
   "short_name": "Pomodorum",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Mindful website blocker for Pomodorum supporting path rules, allowlists, and sync status.",
   "icons": {
     "32": "icons/32x32.png",

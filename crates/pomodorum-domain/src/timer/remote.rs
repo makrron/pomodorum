@@ -48,6 +48,11 @@ pub(super) fn apply_sync_from_remote(
             task_id: remote.task_id,
             intention: remote.intention,
             focus_duration_ms: remote.planned_duration_ms.max(1),
+            breathing_duration_ms: remote
+                .breathing_duration_ms
+                .unwrap_or(remote.remaining_ms)
+                .max(remote.remaining_ms)
+                .max(1),
             started_at_ms: ctx.now_monotonic_ms,
             remaining_ms: remote.remaining_ms,
             last_tick_ms: ctx.now_monotonic_ms,

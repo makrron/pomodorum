@@ -150,6 +150,35 @@ async fn p2p_bidirectional_e2ee_exchange_converges_in_single_sync() {
         .unwrap();
     assert_eq!(mobile_cats.len(), 1);
     assert_eq!(mobile_cats[0].name, "Desde PC P2P");
+
+    // Registro recíproco (#19): el equipo generador del código (PC) ahora conoce al Móvil
+    // y puede iniciar sync_now() directamente sin tener que pegar un segundo código.
+    let pc_status = pc_coord.status().await.unwrap();
+    assert_eq!(pc_status.paired_peers.len(), 1);
+    assert_eq!(pc_status.paired_peers[0].name, "Móvil");
+
+    let second_cat = Category::new(
+        CategoryId(Uuid::now_v7()),
+        "Iniciado desde PC generador",
+        "#10B981",
+        30,
+        1,
+        2_000,
+    )
+    .unwrap();
+    CategoryRepository::upsert(&*pc_storage, &second_cat)
+        .await
+        .unwrap();
+
+    let pc_report = pc_coord.sync_now().await.unwrap();
+    assert!(pc_report.pushed_ops >= 1);
+
+    let mobile_cats_after = CategoryRepository::list_active(&*mobile_storage)
+        .await
+        .unwrap();
+    assert!(mobile_cats_after
+        .iter()
+        .any(|c| c.name == "Iniciado desde PC generador"));
 }
 
 #[tokio::test]

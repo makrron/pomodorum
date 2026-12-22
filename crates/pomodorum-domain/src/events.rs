@@ -22,7 +22,8 @@ pub enum DomainEvent {
     },
     SessionExtended {
         occurred_at_ms: i64,
-        extra_ms: u64,
+        #[serde(default, alias = "extra_ms")]
+        delta_ms: i64,
     },
     SessionCompleted {
         occurred_at_ms: i64,

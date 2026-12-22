@@ -1,0 +1,23 @@
+{
+  "threshold": 5,
+  "minLines": 10,
+  "minTokens": 80,
+  "reporters": ["console"],
+  "gitignore": true,
+  "ignore": [
+    "**/target/**",
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/.qa-reports/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/src/lib/i18n/**",
+    "**/Cargo.lock",
+    "**/package-lock.json",
+    "**/*.json",
+    "**/*.md",
+    "**/*.sql"
+  ],
+  "format": ["rust", "typescript", "tsx", "javascript"]
+}

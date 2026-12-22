@@ -284,20 +284,20 @@ export function CommandPaletteModal() {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 px-4 pt-20 backdrop-blur-xs"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          setOpen(false);
-        }
-      }}
-    >
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 px-4 pt-20 backdrop-blur-xs">
+      <button
+        type="button"
+        aria-label={t("common.close")}
+        tabIndex={-1}
+        onClick={() => setOpen(false)}
+        className="absolute inset-0 cursor-default"
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={t("cmdPalette.title")}
         data-testid="command-palette-modal"
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl"
+        className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl"
       >
         <div className="flex items-center gap-2.5 border-b border-[var(--border-subtle)] px-4 py-3">
           <Search className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />

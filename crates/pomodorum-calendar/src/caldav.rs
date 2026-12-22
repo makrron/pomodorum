@@ -1,6 +1,6 @@
 //! Cliente HTTP para feeds ICS/Webcal y servidores CalDAV (RFC 4791).
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use pomodorum_domain::{
     BoxFuture, CalendarAccount, CalendarConnector, CalendarProviderKind, CalendarSubcalendar,
     DomainError, PullCalendarResult, Session, SystemCalendarInfo,
@@ -60,8 +60,8 @@ pub fn normalize_calendar_url(raw: &str) -> Result<String, DomainError> {
 }
 
 fn format_caldav_utc(ms: i64) -> String {
-    let dt = DateTime::from_timestamp_millis(ms).unwrap_or_else(Utc::now);
-    dt.format("%Y%m%dT%H%M%SZ").to_string()
+    let ts = Timestamp::from_millisecond(ms).unwrap_or_else(|_| Timestamp::now());
+    ts.strftime("%Y%m%dT%H%M%SZ").to_string()
 }
 
 fn unescape_xml(raw: &str) -> String {
@@ -515,7 +515,7 @@ impl HttpCalendarConnector {
             .await
             .map_err(|e| DomainError::Storage(format!("error leyendo cuerpo ICS: {e}")))?;
 
-        let now_ms = Utc::now().timestamp_millis();
+        let now_ms = Timestamp::now().as_millisecond();
         let events = parse_ics_events(
             &body,
             account.id,
@@ -872,7 +872,7 @@ impl HttpCalendarConnector {
             ("Depth", "1"),
             (CONTENT_TYPE.as_str(), "application/xml; charset=utf-8"),
         ];
-        let now_ms = Utc::now().timestamp_millis();
+        let now_ms = Timestamp::now().as_millisecond();
         let mut events = Vec::new();
         let mut succeeded_any = false;
         let mut first_err: Option<DomainError> = None;

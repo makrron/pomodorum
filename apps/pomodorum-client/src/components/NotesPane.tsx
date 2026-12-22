@@ -153,7 +153,7 @@ export function NotesPane() {
   };
 
   return (
-    <div className="flex h-full flex-col bg-[var(--bg-pane-right)] p-4 pb-16">
+    <div className="flex h-full flex-col bg-[var(--bg-canvas)] p-4 pb-16">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-[var(--text-primary)]">
           {t("notes.title")}
@@ -161,7 +161,7 @@ export function NotesPane() {
         <button
           type="button"
           onClick={handleInsertTask}
-          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/60 px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           <CheckSquare className="h-3 w-3" />
           {t("notes.addTask")}
@@ -175,7 +175,7 @@ export function NotesPane() {
         onBlur={flushActiveNotes}
         placeholder={t("notes.placeholder")}
         rows={7}
-        className="mt-3 w-full resize-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/45 p-3.5 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/75 focus:border-[var(--accent-focus)] focus:outline-none"
+        className="mt-3 w-full resize-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5 text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/75 focus:border-[var(--accent-focus)] focus:outline-none"
       />
       {isIdle && (
         <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
@@ -234,7 +234,7 @@ export function NotesPane() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={t("notes.searchPlaceholder")}
-          className="min-h-[34px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]/40 pr-3 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-focus)] focus:outline-none"
+          className="min-h-[34px] w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] pr-3 pl-8 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-focus)] focus:outline-none"
         />
       </div>
 
@@ -251,7 +251,7 @@ export function NotesPane() {
             return (
               <div
                 key={s.id}
-                className="flex gap-3 rounded-xl border border-[var(--border-subtle)]/60 bg-[var(--bg-surface)]/30 p-3"
+                className="flex gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3"
               >
                 <div
                   className="w-1 shrink-0 rounded-full"

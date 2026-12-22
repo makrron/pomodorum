@@ -4,7 +4,10 @@ import { X } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import type { FocusRating } from "../lib/types";
 import { useDismiss } from "../lib/useDismiss";
-import { usePomodorumStore } from "../store/usePomodorumStore";
+import {
+  formatLocalIsoDate,
+  usePomodorumStore,
+} from "../store/usePomodorumStore";
 import { FocusRatingIcon } from "./FocusRatingIcon";
 import { SessionSelect } from "./SessionSelect";
 
@@ -13,6 +16,12 @@ interface ManualSessionModalProps {
   initialStartTime?: string;
   initialDurationMins?: number;
   onClose: () => void;
+}
+
+function combineDateAndTime(isoDate: string, hhmm: string): number {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const [hh, mm] = hhmm.split(":").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0, 0).getTime();
 }
 
 export function ManualSessionModal({
@@ -33,24 +42,34 @@ export function ManualSessionModal({
     categories[0]?.id ?? "",
   );
   const [taskId, setTaskId] = useState<string>("");
+  const [dateIso, setDateIso] = useState(() => formatLocalIsoDate(dayStartMs));
   const [startTime, setStartTime] = useState(initialStartTime);
-  const [durationMins, setDurationMins] = useState(
-    Math.max(1, Math.min(180, initialDurationMins)),
+  const [durationDraft, setDurationDraft] = useState(() =>
+    String(Math.max(1, Math.min(180, initialDurationMins))),
   );
   const [rating, setRating] = useState<FocusRating>("focused");
   const [notes, setNotes] = useState("");
 
+  const parsedDuration = Number.parseInt(durationDraft, 10);
+  const isDurationValid =
+    durationDraft.trim() !== "" &&
+    Number.isFinite(parsedDuration) &&
+    parsedDuration >= 1 &&
+    parsedDuration <= 180;
+  const parsedStartMs = combineDateAndTime(dateIso, startTime);
+  const canSubmit =
+    Boolean(dateIso) && Number.isFinite(parsedStartMs) && isDurationValid;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const [hh, mm] = startTime.split(":").map((n) => Number(n) || 0);
-    const startedAtMs = dayStartMs + hh * 3_600_000 + mm * 60_000;
+    if (!canSubmit) return;
     await logManualSession({
       category_id: categoryId || null,
       task_id: taskId || null,
       intention: intention.trim() || t("manual.defaultIntention"),
       notes,
-      started_at_ms: startedAtMs,
-      duration_mins: Math.max(1, Math.min(180, durationMins)),
+      started_at_ms: parsedStartMs,
+      duration_mins: Math.max(1, Math.min(180, parsedDuration)),
       rating,
     });
     onClose();
@@ -86,10 +105,14 @@ export function ManualSessionModal({
 
         <div className="mt-4 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)]">
+            <label
+              htmlFor="manual-session-intention"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
               {t("manual.intention")}
             </label>
             <input
+              id="manual-session-intention"
               type="text"
               required
               value={intention}
@@ -99,11 +122,62 @@ export function ManualSessionModal({
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                {t("manual.category")}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="col-span-2 sm:col-span-1">
+              <label
+                htmlFor="manual-session-date"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                {t("manual.date")}
               </label>
+              <input
+                id="manual-session-date"
+                type="date"
+                required
+                value={dateIso}
+                onChange={(e) => setDateIso(e.target.value)}
+                className="tabular-nums mt-1.5 min-h-[40px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-focus)]"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="manual-session-start"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                {t("manual.startTime")}
+              </label>
+              <input
+                id="manual-session-start"
+                type="time"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="tabular-nums mt-1.5 min-h-[40px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-focus)]"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="manual-session-duration"
+                className="block text-xs font-medium text-[var(--text-secondary)]"
+              >
+                {t("manual.minutes")}
+              </label>
+              <input
+                id="manual-session-duration"
+                type="number"
+                min={1}
+                max={180}
+                value={durationDraft}
+                onChange={(e) => setDurationDraft(e.target.value)}
+                className="tabular-nums mt-1.5 min-h-[40px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-focus)]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <span className="block text-xs font-medium text-[var(--text-secondary)]">
+                {t("manual.category")}
+              </span>
               <SessionSelect
                 value={categoryId}
                 onChange={setCategoryId}
@@ -121,57 +195,32 @@ export function ManualSessionModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                {t("manual.startTime")}
-              </label>
-              <input
-                type="time"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="tabular-nums mt-1.5 min-h-[40px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs text-[var(--text-primary)]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                {t("manual.minutes")}
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={180}
-                value={durationMins}
-                onChange={(e) => setDurationMins(Number(e.target.value) || 25)}
-                className="tabular-nums mt-1.5 min-h-[40px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-xs text-[var(--text-primary)]"
+              <span className="block text-xs font-medium text-[var(--text-secondary)]">
+                {t("manual.task")}
+              </span>
+              <SessionSelect
+                value={taskId}
+                onChange={setTaskId}
+                ariaLabel={t("manual.task")}
+                align="left"
+                className="mt-1.5 w-full"
+                buttonClassName="min-h-[40px] w-full bg-[var(--bg-elevated)] px-3 text-xs"
+                options={[
+                  { value: "", label: t("manual.noTask") },
+                  ...tasks.map((tk) => ({
+                    value: tk.task.id,
+                    label: tk.task.title,
+                    dotColor: tk.category_color_hex ?? "#DF4848",
+                  })),
+                ]}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)]">
-              {t("manual.task")}
-            </label>
-            <SessionSelect
-              value={taskId}
-              onChange={setTaskId}
-              ariaLabel={t("manual.task")}
-              align="left"
-              className="mt-1.5 w-full"
-              buttonClassName="min-h-[40px] w-full bg-[var(--bg-elevated)] px-3 text-xs"
-              options={[
-                { value: "", label: t("manual.noTask") },
-                ...tasks.map((tk) => ({
-                  value: tk.task.id,
-                  label: tk.task.title,
-                  dotColor: tk.category_color_hex ?? "#DF4848",
-                })),
-              ]}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)]">
+            <span className="block text-xs font-medium text-[var(--text-secondary)]">
               {t("manual.rating")}
-            </label>
+            </span>
             <div className="mt-1.5 grid grid-cols-3 gap-2">
               {(
                 [
@@ -201,10 +250,14 @@ export function ManualSessionModal({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[var(--text-secondary)]">
+            <label
+              htmlFor="manual-session-notes"
+              className="block text-xs font-medium text-[var(--text-secondary)]"
+            >
               {t("manual.notes")}
             </label>
             <textarea
+              id="manual-session-notes"
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -223,7 +276,8 @@ export function ManualSessionModal({
           </button>
           <button
             type="submit"
-            className="min-h-[40px] rounded-xl bg-[var(--accent-focus)] px-5 text-xs font-semibold text-white"
+            disabled={!canSubmit}
+            className="min-h-[40px] rounded-xl bg-[var(--accent-focus)] px-5 text-xs font-semibold text-white disabled:opacity-45"
           >
             {t("manual.save")}
           </button>

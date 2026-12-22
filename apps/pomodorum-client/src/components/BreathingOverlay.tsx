@@ -3,7 +3,7 @@ import { useI18n } from "../lib/i18n";
 interface BreathingOverlayProps {
   formattedRemaining: string;
   remainingMs: number;
-  plannedMs: number;
+  breathingTotalMs: number;
   intention: string;
   accentColor: string;
   onSkip: () => void;
@@ -13,15 +13,16 @@ interface BreathingOverlayProps {
 export function BreathingOverlay({
   formattedRemaining,
   remainingMs,
-  plannedMs,
+  breathingTotalMs,
   intention,
   accentColor,
   onSkip,
   onCancel,
 }: BreathingOverlayProps) {
   const { t } = useI18n();
-  const elapsed = Math.max(0, plannedMs - remainingMs);
-  const step = Math.min(3, Math.floor(elapsed / 4000) + 1);
+  const totalMs = Math.max(1, breathingTotalMs);
+  const elapsed = Math.max(0, totalMs - remainingMs);
+  const step = Math.min(3, Math.floor((elapsed * 3) / totalMs) + 1);
 
   return (
     <div

@@ -2,10 +2,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use chrono::{
-    DateTime, Datelike, Duration, Local, NaiveDate, NaiveDateTime, TimeZone, Utc, Weekday,
-};
-use chrono_tz::Tz;
+use jiff::civil::{Date, DateTime, Weekday};
+use jiff::fmt::strtime;
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ToSpan};
 use pomodorum_domain::{
     CalendarAccountId, ExternalCalendarEvent, ExternalEventId, FocusRating, Session, SessionKind,
 };
@@ -90,45 +90,48 @@ fn parse_property_line(line: &str) -> Option<IcsProperty> {
     Some((name, params, value.to_string()))
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum IcsTz {
     Utc,
     Local,
-    Named(Tz),
+    Named(TimeZone),
 }
 
 impl IcsTz {
-    fn resolve_ms(self, naive: NaiveDateTime) -> Option<i64> {
+    fn resolve_ms(&self, naive: DateTime) -> Option<i64> {
         match self {
-            IcsTz::Utc => Some(naive.and_utc().timestamp_millis()),
-            IcsTz::Local => Local
-                .from_local_datetime(&naive)
-                .single()
-                .or_else(|| Local.from_local_datetime(&naive).earliest())
-                .map(|dt| dt.timestamp_millis()),
+            IcsTz::Utc => naive
+                .to_zoned_datetime(TimeZone::UTC)
+                .ok()
+                .map(|z| z.timestamp().as_millisecond()),
+            IcsTz::Local => TimeZone::system()
+                .to_ambiguous_zoned_datetime(naive)
+                .compatible()
+                .ok()
+                .map(|z| z.timestamp().as_millisecond()),
             IcsTz::Named(tz) => tz
-                .from_local_datetime(&naive)
-                .single()
-                .or_else(|| tz.from_local_datetime(&naive).earliest())
-                .map(|dt| dt.timestamp_millis()),
+                .to_ambiguous_zoned_datetime(naive)
+                .compatible()
+                .ok()
+                .map(|z| z.timestamp().as_millisecond()),
         }
     }
 }
 
-#[derive(Copy, Clone, Debug)]
+#[derive(Clone, Debug)]
 struct ParsedIcsDateTime {
     epoch_ms: i64,
-    naive: NaiveDateTime,
+    naive: DateTime,
     tz: IcsTz,
     all_day: bool,
 }
 
-fn resolve_tzid(raw: &str) -> Option<Tz> {
+fn resolve_tzid(raw: &str) -> Option<TimeZone> {
     let cleaned = raw.trim().trim_matches('"');
     if cleaned.is_empty() {
         return None;
     }
-    if let Ok(tz) = cleaned.parse::<Tz>() {
+    if let Ok(tz) = TimeZone::get(cleaned) {
         return Some(tz);
     }
 
@@ -136,7 +139,7 @@ fn resolve_tzid(raw: &str) -> Option<Tz> {
     let parts: Vec<&str> = cleaned.split('/').filter(|p| !p.is_empty()).collect();
     if parts.len() >= 2 {
         let last2 = format!("{}/{}", parts[parts.len() - 2], parts[parts.len() - 1]);
-        if let Ok(tz) = last2.parse::<Tz>() {
+        if let Ok(tz) = TimeZone::get(&last2) {
             return Some(tz);
         }
     }
@@ -147,21 +150,21 @@ fn resolve_tzid(raw: &str) -> Option<Tz> {
             parts[parts.len() - 2],
             parts[parts.len() - 1]
         );
-        if let Ok(tz) = last3.parse::<Tz>() {
+        if let Ok(tz) = TimeZone::get(&last3) {
             return Some(tz);
         }
     }
 
     match cleaned.to_ascii_lowercase().as_str() {
-        "utc" | "gmt" | "z" | "etc/utc" | "co-ordinated universal time" => Some(Tz::UTC),
-        "romance standard time" => Some(Tz::Europe__Paris),
-        "w. europe standard time" => Some(Tz::Europe__Berlin),
-        "central european standard time" => Some(Tz::Europe__Budapest),
-        "gmt standard time" => Some(Tz::Europe__London),
-        "eastern standard time" => Some(Tz::America__New_York),
-        "central standard time" => Some(Tz::America__Chicago),
-        "mountain standard time" => Some(Tz::America__Denver),
-        "pacific standard time" => Some(Tz::America__Los_Angeles),
+        "utc" | "gmt" | "z" | "etc/utc" | "co-ordinated universal time" => Some(TimeZone::UTC),
+        "romance standard time" => TimeZone::get("Europe/Paris").ok(),
+        "w. europe standard time" => TimeZone::get("Europe/Berlin").ok(),
+        "central european standard time" => TimeZone::get("Europe/Budapest").ok(),
+        "gmt standard time" => TimeZone::get("Europe/London").ok(),
+        "eastern standard time" => TimeZone::get("America/New_York").ok(),
+        "central standard time" => TimeZone::get("America/Chicago").ok(),
+        "mountain standard time" => TimeZone::get("America/Denver").ok(),
+        "pacific standard time" => TimeZone::get("America/Los_Angeles").ok(),
         _ => None,
     }
 }
@@ -173,8 +176,8 @@ fn parse_ics_datetime(value: &str, params: &[(String, String)]) -> Option<Parsed
         .any(|(k, v)| k == "VALUE" && v.eq_ignore_ascii_case("DATE"));
 
     if is_date_param || (val.len() == 8 && val.chars().all(|c| c.is_ascii_digit())) {
-        let date = NaiveDate::parse_from_str(val, "%Y%m%d").ok()?;
-        let naive = date.and_hms_opt(0, 0, 0)?;
+        let date: Date = strtime::parse("%Y%m%d", val).ok()?.to_date().ok()?;
+        let naive = date.at(0, 0, 0, 0);
         let tz = IcsTz::Local;
         return Some(ParsedIcsDateTime {
             epoch_ms: tz.resolve_ms(naive)?,
@@ -185,7 +188,10 @@ fn parse_ics_datetime(value: &str, params: &[(String, String)]) -> Option<Parsed
     }
 
     if let Some(utc_str) = val.strip_suffix('Z') {
-        let naive = NaiveDateTime::parse_from_str(utc_str, "%Y%m%dT%H%M%S").ok()?;
+        let naive = strtime::parse("%Y%m%dT%H%M%S", utc_str)
+            .ok()?
+            .to_datetime()
+            .ok()?;
         let tz = IcsTz::Utc;
         return Some(ParsedIcsDateTime {
             epoch_ms: tz.resolve_ms(naive)?,
@@ -195,7 +201,8 @@ fn parse_ics_datetime(value: &str, params: &[(String, String)]) -> Option<Parsed
         });
     }
 
-    if let Ok(naive) = NaiveDateTime::parse_from_str(val, "%Y%m%dT%H%M%S") {
+    if let Ok(broken) = strtime::parse("%Y%m%dT%H%M%S", val) {
+        let naive = broken.to_datetime().ok()?;
         let tzid = params
             .iter()
             .find(|(k, _)| k == "TZID")
@@ -290,19 +297,19 @@ struct RawVevent {
 
 fn parse_weekday(code: &str) -> Option<Weekday> {
     match code {
-        "MO" => Some(Weekday::Mon),
-        "TU" => Some(Weekday::Tue),
-        "WE" => Some(Weekday::Wed),
-        "TH" => Some(Weekday::Thu),
-        "FR" => Some(Weekday::Fri),
-        "SA" => Some(Weekday::Sat),
-        "SU" => Some(Weekday::Sun),
+        "MO" => Some(Weekday::Monday),
+        "TU" => Some(Weekday::Tuesday),
+        "WE" => Some(Weekday::Wednesday),
+        "TH" => Some(Weekday::Thursday),
+        "FR" => Some(Weekday::Friday),
+        "SA" => Some(Weekday::Saturday),
+        "SU" => Some(Weekday::Sunday),
         _ => None,
     }
 }
 
 fn expand_rrule_starts(
-    start: ParsedIcsDateTime,
+    start: &ParsedIcsDateTime,
     rrule: &str,
     exdates: &HashSet<i64>,
     window_start_ms: i64,
@@ -364,8 +371,13 @@ fn expand_rrule_starts(
                         break;
                     }
                 }
-                let date = start_date + Duration::days(idx * interval);
-                let Some(candidate) = start.tz.resolve_ms(date.and_time(start_time)) else {
+                let Some(date) = idx
+                    .checked_mul(interval)
+                    .and_then(|d| start_date.checked_add(d.days()).ok())
+                else {
+                    break;
+                };
+                let Some(candidate) = start.tz.resolve_ms(date.to_datetime(start_time)) else {
                     idx += 1;
                     continue;
                 };
@@ -389,8 +401,10 @@ fn expand_rrule_starts(
             } else {
                 by_days
             };
-            let monday =
-                start_date - Duration::days(i64::from(start_date.weekday().num_days_from_monday()));
+            let monday_offset = i64::from(start_date.weekday().to_monday_zero_offset());
+            let Ok(monday) = start_date.checked_sub(monday_offset.days()) else {
+                return occurrences;
+            };
             let mut week_idx: i64 = if count.is_none()
                 && start.epoch_ms < window_start_ms - 8 * DAY_MS
             {
@@ -402,21 +416,31 @@ fn expand_rrule_starts(
             let mut week_steps: usize = 0;
             while occurrences.len() < MAX_RRULE_INSTANCES && week_steps < 20_000 {
                 week_steps += 1;
-                let week_monday = monday + Duration::weeks(week_idx * interval);
-                if let Some(week_start_ms) = start.tz.resolve_ms(week_monday.and_time(start_time)) {
+                let Some(week_monday) = week_idx
+                    .checked_mul(interval)
+                    .and_then(|w| monday.checked_add(w.weeks()).ok())
+                else {
+                    break;
+                };
+                if let Some(week_start_ms) =
+                    start.tz.resolve_ms(week_monday.to_datetime(start_time))
+                {
                     if week_start_ms > window_end_ms + 7 * DAY_MS {
                         break;
                     }
                 }
                 for offset in 0..7_i64 {
-                    let candidate_date = week_monday + Duration::days(offset);
+                    let Ok(candidate_date) = week_monday.checked_add(offset.days()) else {
+                        continue;
+                    };
                     if candidate_date < start_date {
                         continue;
                     }
                     if !target_days.contains(&candidate_date.weekday()) {
                         continue;
                     }
-                    let Some(candidate) = start.tz.resolve_ms(candidate_date.and_time(start_time))
+                    let Some(candidate) =
+                        start.tz.resolve_ms(candidate_date.to_datetime(start_time))
                     else {
                         continue;
                     };
@@ -450,12 +474,11 @@ fn expand_rrule_starts(
                     }
                 }
                 let months = i32::try_from(idx * interval).unwrap_or(i32::MAX);
-                let next_date = start_date
-                    .checked_add_months(chrono::Months::new(u32::try_from(months).unwrap_or(0)));
+                let next_date = start_date.checked_add(months.months()).ok();
                 let Some(d) = next_date else {
                     break;
                 };
-                let Some(candidate) = start.tz.resolve_ms(d.and_time(start_time)) else {
+                let Some(candidate) = start.tz.resolve_ms(d.to_datetime(start_time)) else {
                     idx += 1;
                     continue;
                 };
@@ -482,12 +505,11 @@ fn expand_rrule_starts(
                     }
                 }
                 let months = i32::try_from(idx * interval * 12).unwrap_or(i32::MAX);
-                let next_date = start_date
-                    .checked_add_months(chrono::Months::new(u32::try_from(months).unwrap_or(0)));
+                let next_date = start_date.checked_add(months.months()).ok();
                 let Some(d) = next_date else {
                     break;
                 };
-                let Some(candidate) = start.tz.resolve_ms(d.and_time(start_time)) else {
+                let Some(candidate) = start.tz.resolve_ms(d.to_datetime(start_time)) else {
                     idx += 1;
                     continue;
                 };
@@ -622,7 +644,7 @@ pub fn parse_ics_events(
             .unwrap_or(if start.all_day { DAY_MS } else { 30 * 60_000 });
 
         let starts = if let Some(rule) = ev.rrule.as_deref() {
-            expand_rrule_starts(start, rule, &ev.exdates_ms, window_start_ms, window_end_ms)
+            expand_rrule_starts(&start, rule, &ev.exdates_ms, window_start_ms, window_end_ms)
         } else if ev.exdates_ms.contains(&start.epoch_ms) {
             Vec::new()
         } else {
@@ -670,8 +692,8 @@ pub fn parse_ics_events(
 }
 
 fn format_utc_ics(ms: i64) -> String {
-    let dt = DateTime::from_timestamp_millis(ms).unwrap_or_else(Utc::now);
-    dt.format("%Y%m%dT%H%M%SZ").to_string()
+    let ts = Timestamp::from_millisecond(ms).unwrap_or_else(|_| Timestamp::now());
+    ts.strftime("%Y%m%dT%H%M%SZ").to_string()
 }
 
 /// Genera el bloque `BEGIN:VEVENT` .. `END:VEVENT` RFC 5545 para una sesión de Pomodorum.

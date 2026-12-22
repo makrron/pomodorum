@@ -307,6 +307,11 @@ pub fn derive_remote_snapshot(
         phase,
         break_kind,
         planned_duration_ms: state.planned_duration_ms,
+        breathing_duration_ms: if phase == RemoteLivePhase::Breathing {
+            Some(state.remaining_at_anchor_ms.max(remaining_ms).max(1))
+        } else {
+            None
+        },
         remaining_ms,
         overtime_ms,
         paused_total_ms: state.paused_total_ms,
@@ -339,6 +344,7 @@ async fn derive_remote_snapshot_async(
             phase: RemoteLivePhase::Idle,
             break_kind: None,
             planned_duration_ms: 0,
+            breathing_duration_ms: None,
             remaining_ms: 0,
             overtime_ms: 0,
             paused_total_ms: 0,

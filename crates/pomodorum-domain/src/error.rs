@@ -57,6 +57,10 @@ pub enum DomainError {
     #[error("no se puede modificar el horario de la sesión actualmente activa")]
     CannotEditActiveSession,
 
+    /// No se puede restaurar una copia de seguridad mientras hay una sesión en curso.
+    #[error("no se puede restaurar una copia de seguridad mientras hay una sesión activa")]
+    CannotRestoreBackupDuringActiveSession,
+
     /// Punto de corte inválido al dividir una sesión (cada mitad requiere al menos 1 minuto).
     #[error(
         "punto de corte inválido ({split_at_ms}) para la sesión [{started_at_ms}, {ended_at_ms}]"

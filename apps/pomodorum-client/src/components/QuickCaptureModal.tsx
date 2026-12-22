@@ -57,7 +57,7 @@ export function QuickCaptureModal() {
     >
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="w-full max-w-md rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-2xl"
+        className="w-full max-w-lg rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 shadow-2xl"
       >
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -84,8 +84,8 @@ export function QuickCaptureModal() {
             type="text"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={t("agenda.capturePlaceholder")}
-            className="h-10 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-focus)]"
+            placeholder={t("quickCapture.placeholder")}
+            className="h-10 min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-focus)]"
           />
           <button
             type="submit"

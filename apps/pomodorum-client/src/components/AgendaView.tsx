@@ -14,7 +14,6 @@ import {
   ListTodo,
   MapPin,
   Pencil,
-  Pin,
   PinOff,
   Play,
   Plus,
@@ -782,7 +781,7 @@ export function AgendaView() {
   };
 
   return (
-    <div className="mx-auto flex h-full max-w-6xl flex-col gap-5 p-4 md:p-6">
+    <div className="mx-auto flex min-h-full max-w-6xl flex-col gap-5 p-4 pb-8 md:p-6 lg:h-full lg:pb-6">
       {/* Cabecera: Navegador de fecha + Rituales */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -949,9 +948,9 @@ export function AgendaView() {
       </form>
 
       {/* Columnas principales */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-2">
         {/* Columna izquierda: Carryover + Capturas pendientes + Procesados */}
-        <section className="flex flex-col gap-4 overflow-y-auto pr-1">
+        <section className="flex flex-col gap-4 lg:overflow-y-auto lg:pr-1">
           {carryoverItems.length > 0 && (
             <div className="space-y-2">
               <h2 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[var(--accent-warn)] uppercase">
@@ -1032,7 +1031,7 @@ export function AgendaView() {
         </section>
 
         {/* Columna derecha: Top 3 Prioridades + Eventos del día */}
-        <section className="flex flex-col gap-5 overflow-y-auto pr-1">
+        <section className="flex flex-col gap-5 lg:overflow-y-auto lg:pr-1">
           {/* Top 3 */}
           <div className="space-y-2">
             <h2 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[var(--text-secondary)] uppercase">
@@ -1261,5 +1260,3 @@ export function AgendaView() {
     </div>
   );
 }
-
-export { Pin };

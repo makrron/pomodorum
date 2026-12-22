@@ -539,6 +539,7 @@ impl AppService {
                 overflow_enabled: prefs.overflow_enabled,
                 auto_start_break: prefs.auto_start_break,
                 ask_for_reflection: prefs.ask_for_reflection,
+                language: prefs.language,
             };
             let current = std::mem::replace(&mut guard.timer, TimerState::Idle);
             let before_disc = std::mem::discriminant(&current);
@@ -856,18 +857,11 @@ impl AppService {
                     actual_duration_ms,
                     paused_duration_ms,
                     ended_at_ms,
+                    event,
                 } => {
-                    let event = match status {
-                        SessionStatus::Completed => DomainEvent::SessionCompleted {
-                            occurred_at_ms: ended_at_ms,
-                            actual_duration_ms,
-                        },
-                        SessionStatus::Abandoned => DomainEvent::SessionAbandoned {
-                            occurred_at_ms: ended_at_ms,
-                            actual_duration_ms,
-                        },
-                        SessionStatus::Active => continue,
-                    };
+                    if status == SessionStatus::Active {
+                        continue;
+                    }
                     self.ensure_remote_session_persisted(session_id).await?;
                     self.sessions
                         .finish_session(
@@ -932,6 +926,7 @@ impl AppService {
                 TimerEffect::PersistSessionExtended {
                     session_id,
                     new_planned_duration_ms,
+                    delta_ms,
                 } => {
                     self.ensure_remote_session_persisted(session_id).await?;
                     let now = self.clock.now_utc_ms();
@@ -942,7 +937,7 @@ impl AppService {
                             now,
                             &DomainEvent::SessionExtended {
                                 occurred_at_ms: now,
-                                extra_ms: 0,
+                                delta_ms,
                             },
                         )
                         .await?;

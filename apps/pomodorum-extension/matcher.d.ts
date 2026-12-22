@@ -9,6 +9,8 @@ export interface ExtensionStateLike {
   rules?: WebsiteRuleSpec[];
 }
 
+export function trimTrailingChar(value: string, char: string): string;
+
 export function parsePairUri(
   raw: string,
 ): { port: number; token: string } | null;

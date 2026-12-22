@@ -1,0 +1,66 @@
+title = "Pomodorum Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "pomodorum-arcane-api-key"
+description = "Hardcoded Arcane API key"
+regex = '''(?i)ARCANE_API_KEY\s*[:=]\s*["']?([A-Za-z0-9_\-]{16,})["']?'''
+secretGroup = 1
+keywords = ["arcane_api_key"]
+
+[[rules]]
+id = "pomodorum-umbrel-mcp-token"
+description = "Hardcoded Umbrel MCP token"
+regex = '''(?i)(?:UMBREL_)?MCP_TOKEN\s*[:=]\s*["']?([A-Za-z0-9_\-\.]{16,})["']?'''
+secretGroup = 1
+keywords = ["mcp_token"]
+
+[[rules]]
+id = "pomodorum-gitea-runner-token"
+description = "Hardcoded Gitea runner or access token"
+regex = '''(?i)GITEA_(?:RUNNER_REGISTRATION|ACCESS)_TOKEN\s*[:=]\s*["']?([A-Za-z0-9_\-]{16,})["']?'''
+secretGroup = 1
+keywords = ["gitea_runner_registration_token", "gitea_access_token"]
+
+[[rules]]
+id = "pomodorum-sonar-token"
+description = "Hardcoded SonarQube/SonarCloud token"
+regex = '''(?i)\b(sq[upab]_[a-f0-9]{40})\b'''
+secretGroup = 1
+keywords = ["squ_", "sqp_", "sqa_", "sqb_"]
+
+[[rules]]
+id = "pomodorum-tauri-updater-key"
+description = "Hardcoded Tauri Ed25519 updater private key"
+regex = '''(?i)TAURI_SIGNING_PRIVATE_KEY\s*[:=]\s*["']?([A-Za-z0-9+/=]{40,})["']?'''
+secretGroup = 1
+keywords = ["tauri_signing_private_key"]
+
+[allowlist]
+description = "Allow build artifacts, local gitignored .env, test fixtures, example templates and public export verifier regexes"
+paths = [
+    '''^target/''',
+    '''^apps/pomodorum-client/src-tauri/target/''',
+    '''node_modules/''',
+    '''dist/''',
+    '''coverage/''',
+    '''^\.qa-reports/''',
+    '''^\.scannerwork/''',
+    '''^\.env$''',
+    '''\.env\.example$''',
+    '''\.gitea/scripts/test_public_export\.py$''',
+    '''\.gitea/scripts/verify-public-export\.py$''',
+    '''Cargo\.lock$''',
+    '''package-lock\.json$''',
+]
+regexes = [
+    '''replace-with-.*''',
+    '''change-me.*''',
+    '''example-token.*''',
+    '''test-secret.*''',
+    '''dummy-.*''',
+    '''abcdef0123456789abcdef0123456789''',
+    '''1234567890abcdef''',
+]

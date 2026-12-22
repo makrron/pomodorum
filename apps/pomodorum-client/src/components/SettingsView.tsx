@@ -1489,14 +1489,16 @@ export function SettingsView() {
                   {t("settings.shortcutWaylandNote")}
                 </div>
               )}
-              <div className="border-t border-[var(--border-subtle)] pt-3">
-                <p className="font-medium text-[var(--text-primary)]">
-                  URL Scheme (Fase 2B/4)
-                </p>
-                <code className="mt-1 block rounded bg-[var(--bg-elevated)] p-2 text-[11px] text-[var(--text-secondary)]">
-                  pomodorum:///start?intent=Deep%20Work&amp;duration=25
-                </code>
-              </div>
+              {capabilities?.url_scheme && (
+                <div className="border-t border-[var(--border-subtle)] pt-3">
+                  <p className="font-medium text-[var(--text-primary)]">
+                    URL Scheme
+                  </p>
+                  <code className="mt-1 block rounded bg-[var(--bg-elevated)] p-2 text-[11px] text-[var(--text-secondary)]">
+                    pomodorum:///start?intent=Deep%20Work&amp;duration=25
+                  </code>
+                </div>
+              )}
             </div>
           )}
 

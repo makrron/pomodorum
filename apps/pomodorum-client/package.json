@@ -2,13 +2,20 @@
   "name": "pomodorum-client",
   "license": "AGPL-3.0-or-later",
   "private": true,
-  "version": "0.4.3",
+  "version": "0.4.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "lint": "biome lint --config-path ../../biome.json src ../pomodorum-extension",
+    "lint:fix": "biome lint --write --config-path ../../biome.json src ../pomodorum-extension",
+    "deadcode": "knip",
+    "duplication": "jscpd --config ../../.jscpd.json ../..",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -19,6 +26,8 @@
     "zustand": "^5.0.5"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.1.7",
     "@tauri-apps/cli": "^2.13.1",
     "@testing-library/jest-dom": "^6.6.3",
@@ -26,7 +35,10 @@
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.4.1",
+    "@vitest/coverage-v8": "^3.2.7",
+    "jscpd": "^5.4.4",
     "jsdom": "^26.1.0",
+    "knip": "^6.57.0",
     "tailwindcss": "^4.1.7",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",

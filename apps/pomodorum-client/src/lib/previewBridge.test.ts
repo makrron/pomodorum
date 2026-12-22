@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BrowserPreviewBridge } from "./previewBridge";
 
@@ -130,5 +130,98 @@ describe("BrowserPreviewBridge localStorage persistence", () => {
     const afterDisable = await bridge.applyBlockPack("news", false, "cat-learn");
     expect(afterDisable.some((r) => r.category_id === "cat-learn")).toBe(false);
     expect(afterDisable.some((r) => r.pattern === "x.com" && r.category_id === null)).toBe(true);
+  });
+
+  it("handles test notifications and generates unpadded P2P pair codes", async () => {
+    const bridge = new BrowserPreviewBridge();
+    const closeSpy = vi.fn();
+    const focusSpy = vi.spyOn(window, "focus").mockImplementation(() => {});
+    const created: Array<{ onclick: (() => void) | null }> = [];
+
+    class FakeNotification {
+      static permission = "granted";
+      onclick: (() => void) | null = null;
+      close = closeSpy;
+      constructor(_title: string, _opts?: NotificationOptions) {
+        created.push(this);
+      }
+    }
+
+    const originalNotification = window.Notification;
+    Object.defineProperty(window, "Notification", {
+      value: FakeNotification,
+      configurable: true,
+      writable: true,
+    });
+
+    try {
+      await bridge.sendTestNotification();
+      expect(created).toHaveLength(1);
+      created[0]?.onclick?.();
+      expect(focusSpy).toHaveBeenCalledTimes(1);
+      expect(closeSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, "Notification", {
+        value: originalNotification,
+        configurable: true,
+        writable: true,
+      });
+      focusSpy.mockRestore();
+    }
+
+    const pair = await bridge.generateP2pPairCode("192.168.10.50");
+    expect(pair.uri.startsWith("pomodorum-pair://v1/")).toBe(true);
+    expect(pair.uri.endsWith("=")).toBe(false);
+
+    const ppf = JSON.stringify({
+      schema: "pomodorum.plan/v1",
+      meta: {
+        title: "Multi-day plan",
+        anchor_date: "2026-12-22",
+      },
+      events: [
+        {
+          title: "Later event",
+          starts_at: "2026-12-24T10:00:00Z",
+          ends_at: "2026-12-24T11:00:00Z",
+        },
+        {
+          title: "Earlier event",
+          starts_at: "2026-12-23T09:00:00Z",
+          ends_at: "2026-12-23T10:00:00Z",
+        },
+      ],
+    });
+    const preview = await bridge.previewPlanImport({
+      raw_json: ppf,
+      anchor_date_override: "2026-12-22",
+      conflict_policy: "skip",
+      default_timezone: "UTC",
+    });
+    expect(preview.day_budgets.map((d) => d.agenda_date)).toEqual([
+      "2026-12-23",
+      "2026-12-24",
+    ]);
+
+    const logged = await bridge.logManualSession({
+      category_id: "cat-session",
+      intention: "Base session",
+      notes: "",
+      started_at_ms: Date.now() - 3_600_000,
+      duration_mins: 40,
+      rating: "focused",
+    });
+    const dup = await bridge.duplicateSession({
+      session_id: logged.id,
+      started_at_ms: logged.started_at_ms + 3_600_000,
+    });
+    expect(dup.id).not.toBe(logged.id);
+    const split = await bridge.splitSession({
+      session_id: logged.id,
+      split_at_ms: logged.started_at_ms + 1_200_000,
+    });
+    expect(split.second.id).not.toBe(logged.id);
+    const rotated = await bridge.rotateExtensionBridgeToken();
+    expect(rotated.token?.startsWith("preview-ext-token-")).toBe(true);
   });
 });

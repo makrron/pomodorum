@@ -1002,3 +1002,37 @@ async fn creates_verifies_prunes_and_restores_sqlite_backups_via_vacuum_into() {
             .is_err()
     );
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn connect_file_and_backups_enforce_private_unix_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = tempfile::tempdir().unwrap();
+    let data_dir = temp.path().join("private_data");
+    let db_path = data_dir.join("pomodorum.db");
+    let backup_dir = data_dir.join("backups");
+
+    let storage = SqliteStorage::connect_file(&db_path).await.unwrap();
+    let backup = BackupStore::create_backup(
+        &storage,
+        &backup_dir.to_string_lossy(),
+        "pomodorum-2026-12-22.sqlite",
+    )
+    .await
+    .unwrap();
+
+    let dir_mode = std::fs::metadata(&data_dir).unwrap().permissions().mode() & 0o777;
+    let db_mode = std::fs::metadata(&db_path).unwrap().permissions().mode() & 0o777;
+    let backup_dir_mode = std::fs::metadata(&backup_dir).unwrap().permissions().mode() & 0o777;
+    let backup_file_mode = std::fs::metadata(&backup.path)
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
+
+    assert_eq!(dir_mode, 0o700);
+    assert_eq!(db_mode, 0o600);
+    assert_eq!(backup_dir_mode, 0o700);
+    assert_eq!(backup_file_mode, 0o600);
+}

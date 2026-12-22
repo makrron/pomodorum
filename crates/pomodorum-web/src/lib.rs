@@ -22,8 +22,8 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use pomodorum_app::{
-    spawn_calendar_sync_loop, spawn_event_reminder_loop, spawn_tick_loop, AppService, TimerPhase,
-    TimerSnapshot,
+    spawn_calendar_sync_loop, spawn_daily_backup_loop, spawn_event_reminder_loop, spawn_tick_loop,
+    AppService, TimerPhase, TimerSnapshot,
 };
 use pomodorum_calendar::{HttpCalendarConnector, LocalFileSecretStore};
 use pomodorum_domain::Clock;
@@ -444,6 +444,7 @@ pub async fn spawn_background_tasks(
     spawn_tick_loop(Arc::clone(&state.service));
     spawn_calendar_sync_loop(Arc::clone(&state.service));
     spawn_event_reminder_loop(Arc::clone(&state.service));
+    spawn_daily_backup_loop(Arc::clone(&state.service));
 
     let mcp_events = state.events_tx.clone();
     match pomodorum_mcp::spawn_live_bridge(

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { useI18n } from "../lib/i18n";
+import { trimTrailingChar } from "../lib/stringUtils";
 import type { BlockRuleType } from "../lib/types";
 import { usePomodorumStore } from "../store/usePomodorumStore";
 import { SessionSelect } from "./SessionSelect";
@@ -154,13 +155,23 @@ export function BlockerSettingsPanel({ savePatch }: BlockerSettingsPanelProps) {
             <div className="text-xs text-[var(--text-secondary)]">
               {t("settings.dndMasterDesc")}
             </div>
+            {capabilities && !capabilities.system_dnd && (
+              <div className="mt-1 text-[11px] text-[var(--accent-warn)]">
+                {t("settings.dndUnsupportedNote")}
+              </div>
+            )}
           </div>
           <input
             type="checkbox"
             aria-label={t("settings.dndMaster")}
-            checked={Boolean(preferences.dnd_enabled)}
+            disabled={Boolean(capabilities && !capabilities.system_dnd)}
+            checked={
+              capabilities && !capabilities.system_dnd
+                ? false
+                : Boolean(preferences.dnd_enabled)
+            }
             onChange={(e) => savePatch({ dnd_enabled: e.target.checked })}
-            className="h-4 w-4 accent-[var(--accent-focus)]"
+            className="h-4 w-4 accent-[var(--accent-focus)] disabled:cursor-not-allowed disabled:opacity-45"
           />
         </div>
       </div>
@@ -595,7 +606,8 @@ export function BlockerSettingsPanel({ savePatch }: BlockerSettingsPanelProps) {
               const isPath =
                 rule.rule_type === "website" &&
                 slashIdx >= 0 &&
-                strippedPat.slice(slashIdx + 1).replace(/\/+$/, "").length > 0;
+                trimTrailingChar(strippedPat.slice(slashIdx + 1), "/").length >
+                  0;
               return (
                 <li
                   key={rule.id}

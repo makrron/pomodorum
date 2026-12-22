@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::model::{BreakKind, CategoryId, IdleResolution, SessionId, TaskId};
+use crate::model::{BreakKind, CategoryId, IdleResolution, SessionId, TaskId, UiLanguage};
 
 pub(super) const MIN_ADJUSTED_DURATION_MS: u64 = 60_000;
 pub(super) const MAX_ADJUSTED_DURATION_MS: u64 = 180 * 60_000;
@@ -25,6 +25,7 @@ pub enum TimerState {
         task_id: Option<TaskId>,
         intention: String,
         focus_duration_ms: u64,
+        breathing_duration_ms: u64,
         started_at_ms: u64,
         remaining_ms: u64,
         last_tick_ms: u64,
@@ -119,6 +120,7 @@ pub struct RemoteLiveSnapshot {
     pub phase: RemoteLivePhase,
     pub break_kind: Option<BreakKind>,
     pub planned_duration_ms: u64,
+    pub breathing_duration_ms: Option<u64>,
     pub remaining_ms: u64,
     pub overtime_ms: u64,
     pub paused_total_ms: u64,
@@ -189,4 +191,5 @@ pub struct TimerContext {
     pub overflow_enabled: bool,
     pub auto_start_break: bool,
     pub ask_for_reflection: bool,
+    pub language: UiLanguage,
 }

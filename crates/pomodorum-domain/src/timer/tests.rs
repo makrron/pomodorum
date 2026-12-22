@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::*;
 use crate::error::DomainError;
-use crate::model::{BreakKind, IdleResolution, SessionId, SessionStatus, TaskId};
+use crate::model::{BreakKind, IdleResolution, SessionId, SessionStatus, TaskId, UiLanguage};
 
 fn sid(n: u128) -> SessionId {
     SessionId(Uuid::from_u128(n))
@@ -18,6 +18,7 @@ fn ctx(mono: u64, utc: i64, completed: u32) -> TimerContext {
         overflow_enabled: false,
         auto_start_break: false,
         ask_for_reflection: true,
+        language: UiLanguage::Es,
     }
 }
 
@@ -616,6 +617,11 @@ fn remote_snapshot(
         phase,
         break_kind: Some(BreakKind::Short),
         planned_duration_ms: 1_500_000,
+        breathing_duration_ms: if phase == RemoteLivePhase::Breathing {
+            Some(12_000)
+        } else {
+            None
+        },
         remaining_ms: 900_000,
         overtime_ms: 45_000,
         paused_total_ms: 12_000,
@@ -626,6 +632,41 @@ fn remote_snapshot(
         owner_device_name: "PC Casa".to_string(),
         force_override,
     }
+}
+
+#[test]
+fn remote_breathing_preserves_full_focus_duration_when_breathing_finishes() {
+    let s1 = sid(9);
+    let mut snap = remote_snapshot(s1, RemoteLivePhase::Breathing, false);
+    snap.planned_duration_ms = 25 * 60_000;
+    snap.breathing_duration_ms = Some(12_000);
+    snap.remaining_ms = 12_000;
+
+    let (breathing, _) = transition(
+        TimerState::Idle,
+        TimerInput::SyncFromRemote(snap),
+        ctx(1_000, 10_000, 0),
+    )
+    .unwrap();
+    assert!(matches!(
+        breathing,
+        TimerState::Breathing {
+            focus_duration_ms: 1_500_000,
+            breathing_duration_ms: 12_000,
+            remaining_ms: 12_000,
+            ..
+        }
+    ));
+
+    let (focusing, _) = transition(breathing, TimerInput::Tick, ctx(13_000, 22_000, 0)).unwrap();
+    assert!(matches!(
+        focusing,
+        TimerState::Focusing {
+            planned_duration_ms: 1_500_000,
+            remaining_ms: 1_500_000,
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -724,4 +765,71 @@ fn sync_from_remote_idle_does_not_abort_local_reflecting() {
     .unwrap();
     assert_eq!(next, reflecting);
     assert!(effects.is_empty());
+}
+
+#[test]
+fn emits_english_notifications_tray_and_break_labels_when_language_is_en() {
+    let s1 = sid(88);
+    let b1 = sid(89);
+    let en_ctx = |mono, utc, completed| TimerContext {
+        language: UiLanguage::En,
+        ..ctx(mono, utc, completed)
+    };
+
+    let (focusing, _) = transition(
+        TimerState::Idle,
+        TimerInput::StartFocus {
+            session_id: s1,
+            category_id: None,
+            task_id: None,
+            intention: "Write report".into(),
+            duration_ms: 60_000,
+            breathing_ms: None,
+        },
+        en_ctx(0, 1_000, 0),
+    )
+    .unwrap();
+
+    let (paused, pause_effects) =
+        transition(focusing, TimerInput::Pause, en_ctx(10_000, 11_000, 0)).unwrap();
+    assert!(pause_effects.iter().any(|e| matches!(
+        e,
+        TimerEffect::UpdateTray { label, .. } if label.starts_with("Paused ")
+    )));
+
+    let (resumed, _) = transition(paused, TimerInput::Resume, en_ctx(20_000, 21_000, 0)).unwrap();
+    let (_, complete_effects) =
+        transition(resumed, TimerInput::Tick, en_ctx(80_000, 81_000, 0)).unwrap();
+    assert!(complete_effects.iter().any(|e| matches!(
+        e,
+        TimerEffect::Notify { title, body }
+            if title == "Session completed" && body == "Completed: Write report"
+    )));
+    assert!(complete_effects.iter().any(|e| matches!(
+        e,
+        TimerEffect::UpdateTray { label, .. } if label == "Reflect"
+    )));
+
+    let (on_break, break_effects) = transition(
+        TimerState::Idle,
+        TimerInput::StartBreak {
+            session_id: b1,
+            kind: BreakKind::Short,
+            duration_ms: 300_000,
+        },
+        en_ctx(90_000, 91_000, 1),
+    )
+    .unwrap();
+    assert!(break_effects.iter().any(|e| matches!(
+        e,
+        TimerEffect::PersistSessionStarted(sess) if sess.intention == "Short break"
+    )));
+
+    let (_, break_done_effects) =
+        transition(on_break, TimerInput::Tick, en_ctx(400_000, 401_000, 1)).unwrap();
+    assert!(break_done_effects.iter().any(|e| matches!(
+        e,
+        TimerEffect::Notify { title, body }
+            if title == "Break finished" && body == "Ready for your next focus block."
+    )));
 }

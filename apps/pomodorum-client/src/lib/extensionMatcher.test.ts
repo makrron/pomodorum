@@ -6,7 +6,9 @@ import {
   formatRuleLabel,
   normalizeHost,
   parsePairUri,
+  trimTrailingChar,
 } from "../../../pomodorum-extension/matcher.js";
+import { trimTrailingChar as trimTrailingCharTs } from "./stringUtils";
 
 describe("pomodorum-extension matcher", () => {
   it("parses valid pairing URIs and rejects malformed ones", () => {
@@ -57,5 +59,29 @@ describe("pomodorum-extension matcher", () => {
     expect(formatRuleLabel({ host: "reddit.com", path_prefix: "/r/rust", allow: true })).toBe(
       "!reddit.com/r/rust",
     );
+  });
+
+  it("handles adversarial long trailing-char inputs in linear time without ReDoS", () => {
+    const longDots = `example.com${".".repeat(50_000)}`;
+    const longSlashes = `/shorts${"/".repeat(50_000)}`;
+    const longPadding = `abc123${"=".repeat(50_000)}`;
+
+    expect(trimTrailingChar(longDots, ".")).toBe("example.com");
+    expect(trimTrailingChar(longSlashes, "/")).toBe("/shorts");
+    expect(trimTrailingChar("", "/")).toBe("");
+    expect(trimTrailingChar("no-trailing", "/")).toBe("no-trailing");
+
+    expect(trimTrailingCharTs(longPadding, "=")).toBe("abc123");
+    expect(trimTrailingCharTs(longSlashes, "/")).toBe("/shorts");
+    expect(trimTrailingCharTs("", "=")).toBe("");
+    expect(trimTrailingCharTs("clean", "=")).toBe("clean");
+
+    expect(normalizeHost(`*.${longDots}`)).toBe("example.com");
+    expect(
+      evaluateUrl(`https://www.youtube.com${longSlashes}`, {
+        active: true,
+        rules: [{ host: "youtube.com", path_prefix: "/shorts", allow: false }],
+      }).blocked,
+    ).toBe(true);
   });
 });

@@ -14,10 +14,13 @@ export const es = {
 
   "focus.defaultTitle": "Sesión de enfoque",
   "focus.breakLabel": "Descanso",
+  "focus.shortBreak": "Descanso corto",
+  "focus.longBreak": "Descanso largo",
   "focus.dailyGoalAria": "Meta diaria: {completed} de {goal} sesiones",
   "focus.promptIdleFocus": "¿En qué te vas a enfocar?",
   "focus.promptIdleBreak": "¿Listo para un descanso?",
   "focus.promptActive": "Enfocando",
+  "focus.promptPaused": "En pausa",
   "focus.promptBreak": "¿Qué sigue?",
   "focus.manageCategories": "Gestionar categorías...",
   "focus.intentionPlaceholder": "Intención",
@@ -118,7 +121,7 @@ export const es = {
   "analytics.showNotesOnly": "Solo con notas",
   "analytics.editHint": "Editar sesión",
   "analytics.modeOverview": "Analíticas",
-  "analytics.modeLog": "Session Log",
+  "analytics.modeLog": "Registro de sesiones",
   "analytics.mostDistracted": "MÁS DISTRAÍDO",
   "analytics.averageLabel": "promedio",
   "analytics.colCategory": "CATEGORÍA",
@@ -141,7 +144,7 @@ export const es = {
   "analytics.slotEvening": "Atardecer",
   "analytics.slotNight": "Noche",
   "analytics.streakLabel": "Racha: {days}d",
-  "analytics.openInLog": "Ver en Session Log",
+  "analytics.openInLog": "Ver en registro de sesiones",
   "analytics.logTabTimeline": "Timeline",
   "analytics.logTabCalendar": "Calendario",
   "calendar.quickCreateAt": "Crear a las {time}",
@@ -266,6 +269,8 @@ export const es = {
   "settings.blockerMasterDesc": "Bloquea webs mediante la extensión del navegador y cierra apps con aviso y sonido",
   "settings.dndMaster": "Activar No Molestar (DND) durante Focus",
   "settings.dndMasterDesc": "Silencia notificaciones del escritorio automáticamente al iniciar el enfoque",
+  "settings.dndUnsupportedNote":
+    "No disponible automáticamente en esta plataforma. En macOS o Windows puedes automatizar No Molestar mediante un atajo del sistema o webhook.",
   "settings.blockerNote":
     "Estás en vista previa web; las reglas se guardan en SQLite y se aplican mediante el adaptador nativo de Tauri en Desktop.",
   "settings.website": "Sitio web",
@@ -447,6 +452,7 @@ export const es = {
   "categories.addNew": "AÑADIR NUEVA CATEGORÍA",
 
   "manual.title": "Registrar sesión manual",
+  "manual.date": "Fecha",
   "manual.intention": "Intención",
   "manual.intentionPlaceholder": "¿En qué trabajaste?",
   "manual.category": "Categoría",
@@ -593,6 +599,7 @@ export const es = {
 
   "quickCapture.title": "Captura en caliente",
   "quickCapture.subtitle": "Anota sin perder el flujo. Se guardará en tu Agenda de hoy.",
+  "quickCapture.placeholder": "¿Qué quieres capturar para hoy?",
 
   "settings.agendaSection": "Agenda, Presupuesto y Avisos",
   "settings.workdayMins": "Duración de jornada diaria (min)",
@@ -728,4 +735,6 @@ export const es = {
 
   "common.loading": "Cargando...",
   "common.close": "Cerrar",
+  "analytics.exportSaved": "Exportación guardada en {path}",
+  "analytics.exportError": "No se pudo guardar la exportación: {error}",
 } as const;

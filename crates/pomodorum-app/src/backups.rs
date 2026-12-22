@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use chrono::Local;
+use jiff::tz::TimeZone;
 use pomodorum_domain::*;
 
 use crate::time_utils::*;
@@ -39,9 +39,9 @@ impl AppService {
     /// Crea manualmente un respaldo inmediato de SQLite mediante `VACUUM INTO`.
     pub async fn create_backup_now(&self) -> Result<BackupInfo, AppError> {
         let (store, dir) = self.backup_store_and_dir()?;
-        let utc_dt = utc_datetime_from_ms(self.clock.now_utc_ms());
-        let local_dt = utc_dt.with_timezone(&Local);
-        let stamp = local_dt.format("%Y-%m-%d-%H%M%S");
+        let local_dt =
+            utc_timestamp_from_ms(self.clock.now_utc_ms()).to_zoned_datetime(TimeZone::system());
+        let stamp = local_dt.strftime("%Y-%m-%d-%H%M%S");
         let filename = format!("pomodorum-manual-{stamp}.sqlite");
         Ok(store.create_backup(dir, &filename).await?)
     }
@@ -82,7 +82,7 @@ impl AppService {
             )
         };
         if is_running {
-            return Err(DomainError::CannotEditActiveSession.into());
+            return Err(DomainError::CannotRestoreBackupDuringActiveSession.into());
         }
         let (store, dir) = self.backup_store_and_dir()?;
         let report = store

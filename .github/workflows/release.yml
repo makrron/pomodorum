@@ -261,10 +261,21 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
         run: |
+          NOTES_ARGS=(--generate-notes)
+          if [ -f CHANGELOG.md ] && python3 scripts/extract-release-notes.py \
+            --changelog CHANGELOG.md \
+            --tag "$RELEASE_TAG" \
+            --output release-notes.md; then
+            NOTES_ARGS=(--notes-file release-notes.md)
+          fi
+
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" release-assets/* --clobber
+            if [ -f release-notes.md ]; then
+              gh release edit "$RELEASE_TAG" --notes-file release-notes.md
+            fi
           else
             gh release create "$RELEASE_TAG" release-assets/* \
               --title "Pomodorum ${RELEASE_TAG}" \
-              --generate-notes
+              "${NOTES_ARGS[@]}"
           fi

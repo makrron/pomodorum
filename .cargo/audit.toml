@@ -1,0 +1,4 @@
+# cargo-audit configuration for Pomodorum
+# Zero ignored advisories: all upstream dependencies must be clean.
+[advisories]
+ignore = []

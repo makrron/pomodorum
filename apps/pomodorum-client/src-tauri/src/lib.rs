@@ -6,8 +6,9 @@ mod platform;
 use std::sync::Arc;
 
 use pomodorum_app::{
-    spawn_app_watcher_loop, spawn_calendar_sync_loop, spawn_event_reminder_loop,
-    spawn_idle_monitor_loop, spawn_tick_loop, AppService, StartFocusCommand, TimerPhase,
+    spawn_app_watcher_loop, spawn_calendar_sync_loop, spawn_daily_backup_loop,
+    spawn_event_reminder_loop, spawn_idle_monitor_loop, spawn_tick_loop, AppService,
+    StartFocusCommand, TimerPhase,
 };
 use pomodorum_calendar::{HttpCalendarConnector, LocalFileSecretStore};
 use pomodorum_domain::Clock;
@@ -19,7 +20,8 @@ use tauri::{Emitter, Manager, WindowEvent};
 
 use crate::extension_bridge::{spawn_extension_bridge, ExtensionBridgeState};
 use crate::platform::{
-    show_main_window, toggle_mini_timer_window, TauriPlatformAdapter, TrayHandles,
+    apply_window_theme, show_main_window, toggle_mini_timer_window, TauriPlatformAdapter,
+    TrayHandles,
 };
 
 pub struct McpBridgeState {
@@ -156,6 +158,7 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
+            pomodorum_storage::harden_private_dir(&data_dir);
             let db_path = data_dir.join("pomodorum.db");
 
             let clock = Arc::new(SystemClock::new());
@@ -375,6 +378,7 @@ pub fn run() {
 
             if let Ok(prefs) = tauri::async_runtime::block_on(service.get_preferences()) {
                 platform.set_language(prefs.language);
+                apply_window_theme(app.handle(), prefs.theme);
             }
             if let Err(err) =
                 tauri::async_runtime::block_on(service.sync_native_audio_preferences())
@@ -542,12 +546,14 @@ pub fn run() {
             let reminder_service = service.clone();
             let idle_service = service.clone();
             let watcher_service = service.clone();
+            let backup_service = service.clone();
             tauri::async_runtime::spawn(async move {
                 spawn_tick_loop(tick_service);
                 spawn_calendar_sync_loop(sync_service);
                 spawn_event_reminder_loop(reminder_service);
                 spawn_idle_monitor_loop(idle_service);
                 spawn_app_watcher_loop(watcher_service);
+                spawn_daily_backup_loop(backup_service);
             });
 
             app.manage(service.clone());
@@ -738,11 +744,12 @@ pub fn run() {
             commands::resolve_live_sync_conflict,
             commands::check_for_updates,
             commands::install_available_update,
+            commands::save_text_export,
         ])
         .build(tauri::generate_context!())
         .map(|built_app| {
-            built_app.run(|app_handle, event| {
-                if let tauri::RunEvent::Exit = event {
+            built_app.run(|app_handle, event| match event {
+                tauri::RunEvent::Exit => {
                     if let Some(mcp_state) = app_handle.try_state::<Arc<McpBridgeState>>() {
                         mcp_state.cleanup();
                     }
@@ -750,6 +757,11 @@ pub fn run() {
                         ext_state.cleanup();
                     }
                 }
+                #[cfg(target_os = "macos")]
+                tauri::RunEvent::Reopen { .. } => {
+                    show_main_window(app_handle);
+                }
+                _ => {}
             });
         })
         .unwrap_or_else(|err| {

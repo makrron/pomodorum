@@ -28,13 +28,15 @@ pub use live_sync::{
     LiveSyncConnectionState, LiveSyncHandle, LiveSyncStatus, LiveSyncWorkerChannels,
     LocalLiveState, OnDataUpdatedCallback, PutLiveOutcome,
 };
-pub use p2p_sync::{discover_lan_peers, start_p2p_listener, P2pListenerHandle, P2pSyncTransport};
+pub use p2p_sync::{
+    discover_lan_peers, start_p2p_listener, P2pListenerHandle, P2pReplyMetadata, P2pSyncTransport,
+};
 pub use pomodorum_sync_protocol::{DiscoveredLanPeer, LiveSessionPhase, SyncTransportKind};
 
 const SECRET_E2EE_PASSPHRASE: &str = "sync:e2ee_passphrase";
 const SECRET_HTTP_TOKEN: &str = "sync:http_token";
 
-fn p2p_peer_token_key(peer_id: Uuid) -> String {
+pub(crate) fn p2p_peer_token_key(peer_id: Uuid) -> String {
     format!("sync:p2p_peer:{peer_id}")
 }
 
@@ -642,6 +644,26 @@ impl SyncCoordinator {
                 let mut any_ok = false;
                 let mut last_err: Option<String> = None;
 
+                // Asegurar listener local best-effort para anunciar puerto+token recíproco
+                let _ = self.ensure_p2p_listener(None, false, Arc::new(|| {})).await;
+                let reply_meta = {
+                    let guard = self.p2p_listener.lock().await;
+                    let self_tok = self
+                        .secrets
+                        .get_secret(p2p_sync::SECRET_P2P_SELF_TOKEN)
+                        .ok()
+                        .flatten()
+                        .filter(|s| !s.trim().is_empty());
+                    match (guard.as_ref(), self_tok) {
+                        (Some(listener), Some(auth_token)) => Some(P2pReplyMetadata {
+                            host: Some(listener.advertised_host.clone()),
+                            port: listener.bound_port,
+                            auth_token,
+                        }),
+                        _ => None,
+                    }
+                };
+
                 for peer in &peers {
                     let Some(token) = self
                         .secrets
@@ -658,6 +680,7 @@ impl SyncCoordinator {
                         peer,
                         &token,
                         passphrase.as_deref(),
+                        reply_meta.as_ref(),
                         now,
                     )
                     .await

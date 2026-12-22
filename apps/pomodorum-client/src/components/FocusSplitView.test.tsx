@@ -317,4 +317,79 @@ describe("Session UI Replication", () => {
       expect(usePomodorumStore.getState().liveSyncConflict).toBeNull();
     });
   });
+
+  it("focuses the inline active intention input programmatically and submits updates", async () => {
+    const updateDetailsSpy = vi.fn().mockResolvedValue(undefined);
+    const prev = usePomodorumStore.getState().snapshot;
+    usePomodorumStore.setState({
+      updateActiveDetails: updateDetailsSpy,
+      snapshot: {
+        ...prev,
+        phase: "focusing",
+        session_id: "sess-edit-1",
+        category_id: "cat-1",
+        intention: "Borrador inicial",
+        remaining_ms: 1_200_000,
+        planned_duration_ms: 1_500_000,
+        formatted_remaining: "20:00",
+      },
+    });
+
+    render(<FocusSplitView />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /Editar sesión|Edit session/i }),
+    );
+
+    const input = screen.getByDisplayValue("Borrador inicial");
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.change(input, { target: { value: "Intención refinada" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+
+    expect(updateDetailsSpy).toHaveBeenCalledWith(
+      "cat-1",
+      "Intención refinada",
+      null,
+    );
+  });
+
+  it("shows Paused heading when paused and localized break title in English", () => {
+    const prev = usePomodorumStore.getState().snapshot;
+    usePomodorumStore.setState({
+      preferences: { ...BASE_PREFS, language: "es" },
+      snapshot: {
+        ...prev,
+        phase: "paused",
+        session_id: "sess-paused-1",
+        category_id: "cat-1",
+        intention: "Deep focus",
+        remaining_ms: 900_000,
+        planned_duration_ms: 1_500_000,
+        formatted_remaining: "15:00",
+        active_break_kind: null,
+      },
+    });
+
+    const { rerender } = render(<FocusSplitView />);
+    expect(screen.getByText("En pausa")).toBeInTheDocument();
+    expect(screen.queryByText("Enfocando")).not.toBeInTheDocument();
+
+    usePomodorumStore.setState({
+      preferences: { ...BASE_PREFS, language: "en" },
+      snapshot: {
+        ...prev,
+        phase: "on_break",
+        session_id: "brk-1",
+        category_id: null,
+        intention: "Descanso corto",
+        remaining_ms: 300_000,
+        planned_duration_ms: 300_000,
+        formatted_remaining: "05:00",
+        active_break_kind: "short",
+      },
+    });
+
+    rerender(<FocusSplitView />);
+    expect(screen.getByRole("heading", { name: "Short break" })).toBeInTheDocument();
+  });
 });

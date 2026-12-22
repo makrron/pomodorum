@@ -14,10 +14,13 @@ export const en = {
 
   "focus.defaultTitle": "Focus Session",
   "focus.breakLabel": "Break",
+  "focus.shortBreak": "Short break",
+  "focus.longBreak": "Long break",
   "focus.dailyGoalAria": "Daily goal: {completed} of {goal} sessions",
   "focus.promptIdleFocus": "What's your focus?",
   "focus.promptIdleBreak": "Ready for a break?",
   "focus.promptActive": "Focusing",
+  "focus.promptPaused": "Paused",
   "focus.promptBreak": "What's next?",
   "focus.manageCategories": "Manage categories...",
   "focus.intentionPlaceholder": "Intention",
@@ -266,6 +269,8 @@ export const en = {
   "settings.blockerMasterDesc": "Blocks websites via the browser extension and closes apps with an alert and sound",
   "settings.dndMaster": "Enable Do Not Disturb (DND) during Focus",
   "settings.dndMasterDesc": "Automatically silences desktop notifications while focusing",
+  "settings.dndUnsupportedNote":
+    "Not automatically available on this platform. On macOS or Windows you can automate Do Not Disturb using a system shortcut or webhook.",
   "settings.blockerNote":
     "You are in web preview; rules are saved in SQLite and enforced by the native Tauri adapter on Desktop.",
   "settings.website": "Website",
@@ -447,6 +452,7 @@ export const en = {
   "categories.addNew": "ADD NEW CATEGORY",
 
   "manual.title": "Log manual session",
+  "manual.date": "Date",
   "manual.intention": "Intention",
   "manual.intentionPlaceholder": "What did you work on?",
   "manual.category": "Category",
@@ -593,6 +599,7 @@ export const en = {
 
   "quickCapture.title": "Cold Capture",
   "quickCapture.subtitle": "Write without breaking flow. Saved straight to today's Agenda.",
+  "quickCapture.placeholder": "What do you want to capture today?",
 
   "settings.agendaSection": "Agenda, Budget & Reminders",
   "settings.workdayMins": "Daily workday length (min)",
@@ -728,4 +735,6 @@ export const en = {
 
   "common.loading": "Loading...",
   "common.close": "Close",
+  "analytics.exportSaved": "Export saved to {path}",
+  "analytics.exportError": "Could not save export: {error}",
 } as const;

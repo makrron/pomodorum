@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use pomodorum_domain::{
     BackgroundSound, BlockRule, BlockerStatus, CategoryId, DiscoveredApp, DomainError,
-    PlatformAdapter, PlatformCapabilities, SoundCue, UiLanguage,
+    PlatformAdapter, PlatformCapabilities, SoundCue, ThemeMode, UiLanguage,
 };
 use pomodorum_platform::{NativeAudioEngine, OsDistractionBlocker, OsDndController};
 use tauri::menu::MenuItem;
@@ -211,6 +211,20 @@ impl PlatformAdapter for TauriPlatformAdapter {
 
     fn idle_duration_ms(&self) -> Option<u64> {
         pomodorum_platform::OsIdleDetector::idle_duration_ms()
+    }
+}
+
+/// Sincroniza el tema nativo de barra de título en las ventanas Tauri (macOS/Windows/Linux).
+pub fn apply_window_theme(app: &AppHandle, mode: ThemeMode) {
+    let target = match mode {
+        ThemeMode::Dark => Some(tauri::Theme::Dark),
+        ThemeMode::Light => Some(tauri::Theme::Light),
+        ThemeMode::System => None,
+    };
+    for label in ["main", "mini"] {
+        if let Some(win) = app.get_webview_window(label) {
+            let _ = win.set_theme(target);
+        }
     }
 }
 

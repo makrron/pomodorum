@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { pomodorumApi } from "../lib/ipc";
 import { usePomodorumStore } from "../store/usePomodorumStore";
 import { ImportPlanModal } from "./ImportPlanModal";
 import { TasksPane } from "./TasksPane";
@@ -124,6 +125,17 @@ describe("ImportPlanModal & Recurring Tasks (Phase 7B)", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Copiar JSON" })).toBeInTheDocument();
     });
+
+    const origSave = pomodorumApi.saveTextExport;
+    pomodorumApi.saveTextExport = vi.fn().mockResolvedValue("/tmp/plan.pomodorum.json");
+    try {
+      fireEvent.click(screen.getByRole("button", { name: /Descargar/i }));
+      await waitFor(() => {
+        expect(screen.getByText(/\/tmp\/plan\.pomodorum\.json/)).toBeInTheDocument();
+      });
+    } finally {
+      pomodorumApi.saveTextExport = origSave;
+    }
 
     fireEvent.click(screen.getByRole("button", { name: "Deshacer lote" }));
     await waitFor(() => {

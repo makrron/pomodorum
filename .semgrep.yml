@@ -1,0 +1,189 @@
+rules:
+  # ---------------------------------------------------------------------------
+  # TypeScript / React / WebExtension (XSS, Injection, Security)
+  # ---------------------------------------------------------------------------
+  - id: pomodorum-ts-no-dangerously-set-inner-html
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: "Avoid dangerouslySetInnerHTML in React components to prevent XSS."
+    patterns:
+      - pattern: |
+          <$TAG dangerouslySetInnerHTML={$VAL} ... />
+    paths:
+      include:
+        - apps/pomodorum-client/src/
+
+  - id: pomodorum-js-no-eval
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: "Avoid eval() or Function constructor; it introduces code injection risks."
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+    paths:
+      include:
+        - apps/pomodorum-client/src/
+        - apps/pomodorum-extension/
+
+  - id: pomodorum-js-no-document-write
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: "Avoid document.write()/writeln() to prevent DOM XSS."
+    pattern-either:
+      - pattern: document.write(...)
+      - pattern: document.writeln(...)
+    paths:
+      include:
+        - apps/pomodorum-client/src/
+        - apps/pomodorum-extension/
+
+  - id: pomodorum-js-no-javascript-href
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: "Never use javascript: URLs in href attributes (XSS vector)."
+    pattern-regex: 'href\s*=\s*["''`]javascript:'
+    paths:
+      include:
+        - apps/pomodorum-client/src/
+        - apps/pomodorum-extension/
+
+  - id: pomodorum-extension-no-innerhtml-assignment
+    languages: [javascript]
+    severity: WARNING
+    message: "Avoid assigning untrusted strings to innerHTML/outerHTML in WebExtension scripts; prefer textContent or DOM APIs."
+    pattern-either:
+      - pattern: $EL.innerHTML = $VAL
+      - pattern: $EL.outerHTML = $VAL
+    paths:
+      include:
+        - apps/pomodorum-extension/
+
+  - id: pomodorum-ts-target-blank-noopener
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: "Links with target=\"_blank\" should include rel=\"noopener noreferrer\"."
+    patterns:
+      - pattern: <a target="_blank" ...>$BODY</a>
+      - pattern-not: <a target="_blank" rel="=~/noopener/" ...>$BODY</a>
+    paths:
+      include:
+        - apps/pomodorum-client/src/
+
+  # ---------------------------------------------------------------------------
+  # Rust (Architecture Invariants, SQLi, TLS, Weak Crypto, Shell Execution)
+  # ---------------------------------------------------------------------------
+  - id: pomodorum-rust-domain-no-io-imports
+    languages: [rust]
+    severity: ERROR
+    message: "pomodorum-domain must stay pure (zero I/O, tokio, sqlx, reqwest, tauri or std::fs)."
+    pattern-regex: '^\s*use\s+(tokio|sqlx|reqwest|tauri|std::fs)\b'
+    paths:
+      include:
+        - crates/pomodorum-domain/src/
+
+  - id: pomodorum-rust-sqlx-raw-format-query
+    languages: [rust]
+    severity: ERROR
+    message: "Never build SQL queries via format!() passed directly to sqlx::query; use bound parameters."
+    pattern-either:
+      - pattern: sqlx::query(&format!(...))
+      - pattern: sqlx::query_as(&format!(...))
+      - pattern: sqlx::query_scalar(&format!(...))
+    paths:
+      include:
+        - crates/
+        - apps/pomodorum-client/src-tauri/src/
+
+  - id: pomodorum-rust-no-insecure-tls
+    languages: [rust]
+    severity: ERROR
+    message: "Do not disable TLS certificate or hostname validation in reqwest clients."
+    pattern-either:
+      - pattern: $BUILDER.danger_accept_invalid_certs(true)
+      - pattern: $BUILDER.danger_accept_invalid_hostnames(true)
+    paths:
+      include:
+        - crates/
+        - apps/pomodorum-client/src-tauri/src/
+
+  - id: pomodorum-rust-no-weak-hash-imports
+    languages: [rust]
+    severity: ERROR
+    message: "Avoid weak cryptographic hashes (MD5/SHA-1); use SHA-256/BLAKE3/Argon2id."
+    pattern-regex: '^\s*use\s+(md5|sha1)\b'
+    paths:
+      include:
+        - crates/
+        - apps/pomodorum-client/src-tauri/src/
+
+  - id: pomodorum-rust-command-shell-injection
+    languages: [rust]
+    severity: WARNING
+    message: "Review Command::new(\"sh\"/\"bash\"/\"cmd\") invocations carefully to ensure no untrusted user input reaches shell arguments."
+    pattern-either:
+      - pattern: Command::new("sh")
+      - pattern: Command::new("bash")
+      - pattern: Command::new("cmd")
+    paths:
+      include:
+        - crates/
+        - apps/pomodorum-client/src-tauri/src/
+
+  # ---------------------------------------------------------------------------
+  # Python (CI / Export / Release Scripts)
+  # ---------------------------------------------------------------------------
+  - id: pomodorum-python-no-shell-true
+    languages: [python]
+    severity: ERROR
+    message: "Avoid subprocess with shell=True in CI/release scripts; pass argument arrays instead."
+    pattern: subprocess.$FN(..., shell=True, ...)
+    paths:
+      include:
+        - .gitea/scripts/
+        - ci/github/scripts/
+
+  - id: pomodorum-python-no-unsafe-exec-pickle
+    languages: [python]
+    severity: ERROR
+    message: "Avoid eval(), exec(), or pickle deserialization in automation scripts."
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+    paths:
+      include:
+        - .gitea/scripts/
+        - ci/github/scripts/
+
+  - id: pomodorum-python-no-unsafe-yaml-load
+    languages: [python]
+    severity: ERROR
+    message: "Use yaml.safe_load() instead of yaml.load() to avoid arbitrary code execution."
+    pattern: yaml.load($DATA)
+    paths:
+      include:
+        - .gitea/scripts/
+        - ci/github/scripts/
+
+  # ---------------------------------------------------------------------------
+  # Dockerfiles & Shell Scripts
+  # ---------------------------------------------------------------------------
+  - id: pomodorum-dockerfile-no-add-remote-url
+    languages: [dockerfile]
+    severity: ERROR
+    message: "Avoid Docker ADD with remote URLs; use curl -fsSL with verification or COPY."
+    pattern-regex: '^\s*ADD\s+https?://'
+    paths:
+      include:
+        - deploy/
+
+  - id: pomodorum-shell-no-eval
+    languages: [bash]
+    severity: WARNING
+    message: "Avoid eval in shell scripts to prevent command injection."
+    pattern-regex: '^\s*eval\s+'
+    paths:
+      include:
+        - .gitea/scripts/
+        - deploy/

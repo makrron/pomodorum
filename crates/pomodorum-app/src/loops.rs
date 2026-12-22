@@ -67,3 +67,25 @@ pub fn spawn_app_watcher_loop(service: Arc<AppService>) -> tokio::task::JoinHand
         }
     })
 }
+
+/// Lanza un bucle periódico cada 30 min para garantizar el backup diario aunque la app quede abierta tras medianoche.
+pub fn spawn_daily_backup_loop(service: Arc<AppService>) -> tokio::task::JoinHandle<()> {
+    spawn_daily_backup_loop_with_interval(service, Duration::from_secs(30 * 60))
+}
+
+/// Variante parametrizable del bucle de respaldo diario (útil para tests sin esperas largas).
+pub fn spawn_daily_backup_loop_with_interval(
+    service: Arc<AppService>,
+    period: Duration,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(period);
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            interval.tick().await;
+            if let Err(err) = service.ensure_daily_backup().await {
+                tracing::warn!(?err, "error en daily backup loop");
+            }
+        }
+    })
+}

@@ -8,8 +8,7 @@ repository.workspace = true
 description = "Capa de aplicación de Pomodorum: casos de uso, orquestación de efectos y bus de eventos."
 
 [dependencies]
-chrono.workspace = true
-chrono-tz.workspace = true
+jiff.workspace = true
 pomodorum-domain.workspace = true
 serde.workspace = true
 serde_json.workspace = true

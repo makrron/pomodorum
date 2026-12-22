@@ -786,3 +786,117 @@ END:VCALENDAR\r\n";
     assert_eq!(series[0].title, "Weekly Review (Moved)");
     assert_eq!(series[0].starts_at_ms, dec15_midnight_z + 11 * 3_600_000);
 }
+
+#[test]
+fn resolves_windows_and_nested_tzids_plus_weekly_byday_and_monthly_rrules() {
+    let acc_id = CalendarAccountId(Uuid::now_v7());
+    let sample_ics = "\
+BEGIN:VCALENDAR\r\n\
+VERSION:2.0\r\n\
+BEGIN:VEVENT\r\n\
+UID:win-tz@example.com\r\n\
+DTSTART;TZID=\"Romance Standard Time\":20261215T100000\r\n\
+DTEND;TZID=\"Romance Standard Time\":20261215T103000\r\n\
+SUMMARY:Paris Call\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:win-tz-2@example.com\r\n\
+DTSTART;TZID=\"W. Europe Standard Time\":20261215T110000\r\n\
+DTEND;TZID=\"W. Europe Standard Time\":20261215T113000\r\n\
+SUMMARY:Berlin Call\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:win-tz-3@example.com\r\n\
+DTSTART;TZID=\"Central European Standard Time\":20261215T120000\r\n\
+DTEND;TZID=\"Central European Standard Time\":20261215T123000\r\n\
+SUMMARY:Budapest Call\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:win-tz-4@example.com\r\n\
+DTSTART;TZID=\"GMT Standard Time\":20261215T130000\r\n\
+DTEND;TZID=\"GMT Standard Time\":20261215T133000\r\n\
+SUMMARY:London Call\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:win-tz-5@example.com\r\n\
+DTSTART;TZID=\"Eastern Standard Time\":20261215T090000\r\n\
+DTEND;TZID=\"Eastern Standard Time\":20261215T093000\r\n\
+SUMMARY:EST Call\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:win-tz-6@example.com\r\n\
+DTSTART;TZID=\"Central Standard Time\":20261215T090000\r\n\
+DTEND;TZID=\"Central Standard Time\":20261215T093000\r\n\
+SUMMARY:CST Call\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:win-tz-7@example.com\r\n\
+DTSTART;TZID=\"Mountain Standard Time\":20261215T090000\r\n\
+DTEND;TZID=\"Mountain Standard Time\":20261215T093000\r\n\
+SUMMARY:MST Call\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:win-tz-8@example.com\r\n\
+DTSTART;TZID=\"Pacific Standard Time\":20261215T090000\r\n\
+DTEND;TZID=\"Pacific Standard Time\":20261215T093000\r\n\
+SUMMARY:PST Call\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:win-tz-9@example.com\r\n\
+DTSTART;TZID=UTC:20261215T140000\r\n\
+DTEND;TZID=UTC:20261215T143000\r\n\
+SUMMARY:UTC Call\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:nested-tz@example.com\r\n\
+DTSTART;TZID=/libical/America/Argentina/Buenos_Aires:20261215T100000\r\n\
+DTEND;TZID=/libical/America/Argentina/Buenos_Aires:20261215T103000\r\n\
+SUMMARY:BA Call\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:byday-all@example.com\r\n\
+DTSTART:20261214T080000Z\r\n\
+DTEND:20261214T083000Z\r\n\
+RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;COUNT=7\r\n\
+SUMMARY:Daily Standup via ByDay\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:monthly-sync@example.com\r\n\
+DTSTART:20261115T160000Z\r\n\
+DTEND:20261115T163000Z\r\n\
+RRULE:FREQ=MONTHLY;COUNT=3\r\n\
+SUMMARY:Monthly Sync\r\n\
+END:VEVENT\r\n\
+END:VCALENDAR\r\n";
+
+    // Window: 2026-12-14T00:00:00Z .. 2026-12-21T00:00:00Z
+    let win_start = 1_797_206_400_000_i64;
+    let win_end = win_start + 7 * 86_400_000;
+    let events = parse_ics_events(
+        sample_ics, acc_id, "Cal", "#3DA68A", win_start, win_end, win_start,
+    );
+
+    for title in [
+        "Paris Call",
+        "Berlin Call",
+        "Budapest Call",
+        "London Call",
+        "EST Call",
+        "CST Call",
+        "MST Call",
+        "PST Call",
+        "UTC Call",
+        "BA Call",
+        "Monthly Sync",
+    ] {
+        assert!(
+            events.iter().any(|e| e.title == title),
+            "expected event '{title}' to be parsed"
+        );
+    }
+    let standups = events
+        .iter()
+        .filter(|e| e.title == "Daily Standup via ByDay")
+        .count();
+    assert_eq!(standups, 7);
+}

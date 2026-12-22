@@ -78,6 +78,7 @@ function detectMiniWindow(): boolean {
 
 export function App() {
   const initialize = usePomodorumStore((s) => s.initialize);
+  const checkDayRollover = usePomodorumStore((s) => s.checkDayRollover);
   const activeView = usePomodorumStore((s) => s.activeView);
   const snapshot = usePomodorumStore((s) => s.snapshot);
   const categories = usePomodorumStore((s) => s.categories);
@@ -103,28 +104,56 @@ export function App() {
   const setCommandPaletteOpen = usePomodorumStore(
     (s) => s.setCommandPaletteOpen,
   );
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const isMiniWindow = detectMiniWindow();
 
   useEffect(() => {
     let disposed = false;
     let cleanup: (() => void) | undefined;
-    initialize(undefined, {
+    void initialize(undefined, {
       enableAudio: !isMiniWindow,
       lightweight: isMiniWindow,
-    }).then((unlisten) => {
-      if (disposed) {
-        unlisten();
-      } else {
-        cleanup = unlisten;
-      }
-    });
+    })
+      .then((unlisten) => {
+        if (disposed) {
+          unlisten();
+        } else {
+          cleanup = unlisten;
+        }
+      })
+      .catch((err: unknown) => {
+        console.error("Failed to initialize Pomodorum store", err);
+      });
     return () => {
       disposed = true;
       cleanup?.();
     };
   }, [initialize, isMiniWindow]);
+
+  useEffect(() => {
+    if (isMiniWindow) return;
+    const triggerCheck = () => {
+      void checkDayRollover();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        triggerCheck();
+      }
+    };
+    const intervalId = window.setInterval(triggerCheck, 60_000);
+    window.addEventListener("focus", triggerCheck);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", triggerCheck);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [checkDayRollover, isMiniWindow]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -247,7 +276,7 @@ export function App() {
       {recoveryNotice && (
         <div
           role="status"
-          className="fixed top-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-xs text-[var(--text-primary)] shadow-lg"
+          className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-xs text-[var(--text-primary)] shadow-sm"
         >
           <span>
             {recoveryNotice.resumed_session_id
@@ -294,7 +323,10 @@ export function App() {
         <BreathingOverlay
           formattedRemaining={snapshot.formatted_remaining}
           remainingMs={snapshot.remaining_ms}
-          plannedMs={snapshot.planned_duration_ms}
+          breathingTotalMs={
+            snapshot.breathing_duration_ms ??
+            Math.max(snapshot.remaining_ms, 12_000)
+          }
           intention={snapshot.intention}
           accentColor={accentColor}
           onSkip={() => void skipBreathing()}
@@ -329,5 +361,3 @@ export function App() {
     </AppShell>
   );
 }
-
-export default App;

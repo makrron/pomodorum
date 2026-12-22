@@ -26,10 +26,51 @@ const PROTECTED_APP_NAMES: &[&str] = &[
     "windowserver",
 ];
 
+/// Normaliza un patrón de app a su nombre base en minúsculas (sin ruta ni extensión `.exe`/`.app`).
+fn normalize_app_basename(pattern: &str) -> String {
+    let trimmed = pattern.trim();
+    let base = trimmed
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(trimmed)
+        .trim()
+        .to_ascii_lowercase();
+    base.strip_suffix(".exe")
+        .or_else(|| base.strip_suffix(".app"))
+        .unwrap_or(&base)
+        .to_string()
+}
+
 /// Indica si un patrón corresponde a un proceso crítico del sistema operativo o al propio Pomodorum.
 pub fn is_protected_app(pattern: &str) -> bool {
-    let lower = pattern.trim().to_ascii_lowercase();
-    lower.is_empty() || PROTECTED_APP_NAMES.iter().any(|p| lower.contains(p))
+    let normalized = normalize_app_basename(pattern);
+    normalized.is_empty()
+        || normalized == "pomodorum"
+        || normalized.starts_with("pomodorum-")
+        || PROTECTED_APP_NAMES.contains(&normalized.as_str())
+}
+
+/// Extrae `(CFBundleExecutable, CFBundleIdentifier)` de un archivo `Info.plist` XML de macOS.
+pub fn parse_macos_info_plist(xml: &str) -> (Option<String>, Option<String>) {
+    fn extract_plist_string(xml: &str, key: &str) -> Option<String> {
+        let needle = format!("<key>{key}</key>");
+        let key_idx = xml.find(&needle)?;
+        let after_key = &xml[key_idx + needle.len()..];
+        let str_open = after_key.find("<string>")?;
+        let value_start = &after_key[str_open + "<string>".len()..];
+        let str_close = value_start.find("</string>")?;
+        let val = value_start[..str_close].trim();
+        if val.is_empty() {
+            None
+        } else {
+            Some(val.to_string())
+        }
+    }
+
+    (
+        extract_plist_string(xml, "CFBundleExecutable"),
+        extract_plist_string(xml, "CFBundleIdentifier"),
+    )
 }
 
 /// Descubre aplicaciones instaladas y en ejecución en la plataforma actual.
@@ -350,6 +391,31 @@ fn discover_macos_apps() -> Vec<DiscoveredApp> {
 }
 
 #[cfg(target_os = "macos")]
+fn read_macos_bundle_metadata(bundle_path: &Path) -> (Option<String>, Option<String>) {
+    let plist_path = bundle_path.join("Contents").join("Info.plist");
+    if let Ok(xml) = std::fs::read_to_string(&plist_path) {
+        let parsed = parse_macos_info_plist(&xml);
+        if parsed.0.is_some() || parsed.1.is_some() {
+            return parsed;
+        }
+    }
+    // Fallback para Info.plist en formato binario (bplist00)
+    if let Ok(out) = crate::host_command("plutil")
+        .args(["-convert", "xml1", "-o", "-"])
+        .arg(&plist_path)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+    {
+        if out.status.success() {
+            let xml = String::from_utf8_lossy(&out.stdout);
+            return parse_macos_info_plist(&xml);
+        }
+    }
+    (None, None)
+}
+
+#[cfg(target_os = "macos")]
 fn collect_macos_bundles(
     dir: &Path,
     running_names: &[String],
@@ -366,17 +432,25 @@ fn collect_macos_bundles(
         let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
             continue;
         };
-        if is_protected_app(stem) {
+        let (bundle_executable, bundle_identifier) = read_macos_bundle_metadata(&path);
+        let process_name = bundle_executable.unwrap_or_else(|| stem.to_string());
+        if is_protected_app(&process_name) || is_protected_app(stem) {
             continue;
         }
-        let key = stem.to_ascii_lowercase();
-        let is_running = running_names.iter().any(|r| r == &key);
-        by_process.entry(key).or_insert_with(|| DiscoveredApp {
-            display_name: stem.to_string(),
-            process_name: stem.to_string(),
-            identifier: path.display().to_string(),
-            is_running,
-        });
+        let proc_lower = process_name.to_ascii_lowercase();
+        let stem_lower = stem.to_ascii_lowercase();
+        let is_running = running_names
+            .iter()
+            .any(|r| r == &proc_lower || r == &stem_lower);
+        let identifier = bundle_identifier.unwrap_or_else(|| path.display().to_string());
+        by_process
+            .entry(proc_lower)
+            .or_insert_with(|| DiscoveredApp {
+                display_name: stem.to_string(),
+                process_name,
+                identifier,
+                is_running,
+            });
     }
 }
 
@@ -542,5 +616,41 @@ Exec=/usr/bin/flatpak run --branch=stable --arch=x86_64 org.telegram.desktop -- 
         assert!(parse_desktop_entry(protected, "pomodorum.desktop").is_none());
         assert!(is_protected_app("systemd"));
         assert!(is_protected_app("pomodorum"));
+        assert!(is_protected_app("pomodorum-client"));
+        assert!(is_protected_app("/bin/sh"));
+        assert!(is_protected_app("Finder.app"));
+        assert!(is_protected_app("WindowServer"));
+        assert!(is_protected_app("explorer.exe"));
+        // Aplicaciones normales cuyo nombre contiene subcadenas como "sh" NO deben quedar protegidas
+        assert!(!is_protected_app("Photoshop"));
+        assert!(!is_protected_app("Adobe Photoshop 2026"));
+        assert!(!is_protected_app("Dashlane"));
+        assert!(!is_protected_app("Google Sheets"));
+        assert!(!is_protected_app("Slack"));
+    }
+
+    #[test]
+    fn parses_macos_info_plist_executable_and_bundle_id() {
+        let plist = r#"
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key>
+    <string>Visual Studio Code</string>
+    <key>CFBundleExecutable</key>
+    <string>Electron</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.microsoft.VSCode</string>
+</dict>
+</plist>
+"#;
+        let (exec_name, bundle_id) = parse_macos_info_plist(plist);
+        assert_eq!(exec_name.as_deref(), Some("Electron"));
+        assert_eq!(bundle_id.as_deref(), Some("com.microsoft.VSCode"));
+
+        assert_eq!(
+            parse_macos_info_plist("<plist><dict></dict></plist>"),
+            (None, None)
+        );
     }
 }

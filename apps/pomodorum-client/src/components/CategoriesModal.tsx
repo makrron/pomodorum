@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Trash2, X } from "lucide-react";
+import { Archive, Search, X } from "lucide-react";
 
 import { useI18n } from "../lib/i18n";
 import { CATEGORY_SWATCHES } from "../lib/types";
@@ -97,7 +97,7 @@ export function CategoriesModal() {
                   aria-label={`Archivar ${cat.name}`}
                   className="rounded p-1 text-[var(--text-secondary)] hover:text-[var(--accent-focus)]"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Archive className="h-3.5 w-3.5" />
                 </button>
               </div>
             </li>
